@@ -1,0 +1,14 @@
+# Dependencies & build output
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Local runtime data & env secrets
+.merrybox-cards.json
+.env
+.env.local
+.env.*.local
+
+# OS & editor files
+.DS_Store
+*.log

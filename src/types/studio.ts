@@ -1,0 +1,108 @@
+export type StudioTab = 'card' | 'redpacket' | 'avatar' | 'merch';
+
+export type AtmosphereId = 'aurora' | 'cafe' | 'market' | 'velvet';
+
+export type FilterId = 'original' | 'hearth' | 'snowblue' | 'vintage' | 'firstsnow';
+
+export type CardTemplateId = 'polaroid' | 'postcard' | 'foil';
+
+export type RecipientType = 'friend' | 'lover' | 'family' | 'colleague' | 'self';
+
+export type BlessingTone = 'warm' | 'funny' | 'poetic' | 'short';
+
+export type RedPacketBadgeId = 'none' | 'holly' | 'merry' | 'gold-frame';
+
+export type AvatarFrameId = 'none' | 'holly-wreath' | 'gold-snow' | 'santa-corner' | 'knit-warm';
+
+export type MerchTypeId = 'all' | 'mug' | 'tote' | 'keychain' | 'postcard';
+
+export type EnvelopeStyleId = 'ice-aurora' | 'ivory-crimson' | 'pine-gold' | 'burgundy-velvet';
+
+export type WaxSealId = 'tree' | 'star' | 'heart';
+
+export type MusicTrackId = 'wish' | 'jingle' | 'silent' | 'none';
+
+export type TimeLockId = 'none' | 'eve' | 'christmas';
+
+export interface VoucherState {
+  enabled: boolean;
+  title: string;
+  detail: string;
+}
+
+export interface ArtworkPreset {
+  id: string;
+  title: string;
+  subtitle: string;
+  styleTag: string;
+  accentColor: string;
+  atmosphere: AtmosphereId;
+  dataUrl: string;
+}
+
+export interface StickerPreset {
+  id: string;
+  name: string;
+  dataUrl: string;
+}
+
+export interface StickerInstance {
+  uid: string;
+  presetId: string;
+  /** Normalized center X (0..100%) inside the artwork frame */
+  x: number;
+  /** Normalized center Y (0..100%) inside the artwork frame */
+  y: number;
+  /** Scale multiplier (0.5..2.0) */
+  scale: number;
+  /** Rotation in degrees (-45..45) */
+  rotation: number;
+}
+
+export interface FilterPreset {
+  id: FilterId;
+  name: string;
+  cssFilter: string;
+  overlayColor: string;
+  overlayBlend: GlobalCompositeOperation;
+  swatchGradient: string;
+}
+
+export interface BlessingState {
+  toName: string;
+  fromName: string;
+  recipientType: RecipientType;
+  tone: BlessingTone;
+  text: string;
+  source: 'ai' | 'curated' | 'custom';
+}
+
+export interface StudioState {
+  artworkSource: 'preset' | 'upload';
+  presetId: string;
+  uploadedDataUrl: string | null;
+  filterId: FilterId;
+  stickers: StickerInstance[];
+  selectedStickerUid: string | null;
+  blessing: BlessingState;
+  cardTemplate: CardTemplateId;
+  redPacketBadge: RedPacketBadgeId;
+  showSafeZone: boolean;
+  avatarSubMode: 'avatar' | 'wallpaper';
+  avatarFrame: AvatarFrameId;
+  showWallpaperCountdown: boolean;
+  merchType: MerchTypeId;
+  envelopeStyle: EnvelopeStyleId;
+  waxSeal: WaxSealId;
+  musicTrack: MusicTrackId;
+  timeLock: TimeLockId;
+  voucher: VoucherState;
+}
+
+export interface ExportResult {
+  title: string;
+  subtitle: string;
+  dimensions: string;
+  filename: string;
+  dataUrl: string;
+}

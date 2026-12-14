@@ -136,7 +136,7 @@ export const ALL_CURATED_BLESSINGS: string[] = RECIPIENT_OPTIONS.flatMap((r) =>
 
 export const VOUCHER_PRESETS: Array<{ title: string; detail: string }> = [
   { title: '圣诞夜大餐券', detail: '平安夜火锅/漂亮饭我请客，不许AA！' },
-  { title: '冬日奶茶承包券', detail: '冬天剩下的所有热奶茶，凭此券随时找我报销' },
+  { title: '冬日奶茶承包券', detail: '这个冬天剩下的热奶茶，凭券随时找我报销' },
   { title: '愿望无条件兑换券', detail: '许一个小愿望，本月内无条件帮你实现一次' },
   { title: '神秘礼物线索', detail: '快递已在路上：注意查收那个红盒子里的惊喜' },
 ];
@@ -144,17 +144,12 @@ export const VOUCHER_PRESETS: Array<{ title: string; detail: string }> = [
 export function pickCuratedBlessing(
   recipientType: RecipientType,
   tone: BlessingTone,
-  toName: string,
+  _toName: string,
   excludeText?: string
 ): string {
   const pool = BLESSING_LIBRARY[recipientType]?.[tone] ?? BLESSING_LIBRARY.friend.warm;
   const candidates = pool.filter((item) => item !== excludeText);
   const list = candidates.length > 0 ? candidates : pool;
   const raw = list[Math.floor(Math.random() * list.length)];
-  const trimmedTo = toName.trim();
-
-  if (raw.includes('{to}')) {
-    return raw.replace(/\{to\}/g, trimmedTo ? `${trimmedTo}，` : '');
-  }
-  return trimmedTo ? `${trimmedTo}：${raw}` : raw;
+  return raw.replace(/\{to\}/g, '');
 }

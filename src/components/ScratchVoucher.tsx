@@ -136,7 +136,7 @@ export const ScratchVoucher: React.FC<ScratchVoucherProps> = ({
           className="flex h-full items-center justify-center px-3 text-center"
         >
           <p
-            className={`font-serif-cn font-semibold leading-tight text-[#5C1318] ${
+            className={`font-serif-cn text-balance font-semibold leading-tight text-[#5C1318] ${
               compact ? 'text-[13px]' : 'text-[14px]'
             }`}
           >

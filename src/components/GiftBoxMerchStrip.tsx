@@ -63,9 +63,17 @@ export const GiftBoxMerchStrip: React.FC<GiftBoxMerchStripProps> = ({
               type="button"
               disabled={Boolean(exportingItem)}
               onClick={() => onSelectItem(item.id)}
-              className="group flex cursor-pointer flex-col items-center gap-1.5 rounded-2xl border border-white/10 bg-black/15 p-2 text-center transition hover:border-white/25 hover:bg-black/25 active:scale-95 disabled:opacity-65"
+              className={`group flex cursor-pointer flex-col items-center gap-1.5 rounded-2xl border p-2 text-center transition active:scale-95 disabled:opacity-65 ${
+                atmosphere === 'cafe'
+                  ? 'border-[#C9A87C]/35 bg-[#FBF4E7]/85 hover:border-[#B68B56]/55 hover:bg-[#FFF9EE]'
+                  : 'border-white/12 bg-black/18 hover:border-white/25 hover:bg-black/28'
+              }`}
             >
-              <div className="relative flex h-[74px] w-full items-center justify-center overflow-hidden rounded-xl bg-black/20 p-1">
+              <div
+                className={`relative flex h-[74px] w-full items-center justify-center overflow-hidden rounded-xl p-1 ${
+                  atmosphere === 'cafe' ? 'bg-[#EFE2CC]/70' : 'bg-black/22'
+                }`}
+              >
                 {item.id === 'redpacket' && (
                   <div className="relative h-full aspect-[3/4] overflow-hidden rounded-lg border border-[#E6C57A]/70 shadow-md">
                     <img

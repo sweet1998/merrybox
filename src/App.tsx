@@ -429,15 +429,21 @@ export function App(): React.ReactElement {
   };
 
   const handleAddSticker = (presetId: string) => {
+    const SAFE_STICKER_SLOTS: ReadonlyArray<{ x: number; y: number; rotation: number }> = [
+      { x: 80, y: 24, rotation: 10 },
+      { x: 20, y: 24, rotation: -10 },
+      { x: 82, y: 66, rotation: -8 },
+      { x: 18, y: 66, rotation: 8 },
+    ];
     const uid = `st-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-    const offset = (state.stickers.length % 4) * 6 - 9;
+    const slot = SAFE_STICKER_SLOTS[state.stickers.length % SAFE_STICKER_SLOTS.length];
     const nextSticker: StickerInstance = {
       uid,
       presetId,
-      x: 50 + offset,
-      y: 42 + offset,
+      x: slot.x,
+      y: slot.y,
       scale: 1,
-      rotation: 0,
+      rotation: slot.rotation,
     };
     setIsBookOpen(false);
     setState((prev) => ({
@@ -537,11 +543,11 @@ export function App(): React.ReactElement {
     try {
       await navigator.clipboard.writeText(shareText);
       setFallbackShareText(null);
-      showToast('邀请文案与短链接已复制，去微信粘贴发给 TA 即可');
+      showToast('已复制，去微信粘贴发给 TA');
       return true;
     } catch {
       setFallbackShareText(shareText);
-      showToast('请长按或轻点下方链接框复制发给 TA');
+      showToast('请轻点下方链接框复制给 TA');
       return false;
     }
   };
@@ -619,12 +625,12 @@ export function App(): React.ReactElement {
 
   const bundleExportLabel =
     bundleTab === 'redpacket'
-      ? '导出 957×1278 红包封面'
+      ? '保存微信红包封面'
       : bundleTab === 'avatar'
         ? state.avatarSubMode === 'avatar'
-          ? '导出 1080×1080 圣诞头像'
-          : '导出 9:16 锁屏壁纸'
-        : '生成实拍周边套装海报';
+          ? '保存圣诞头像'
+          : '保存锁屏壁纸'
+        : '保存实拍周边套装';
 
   return (
     <div

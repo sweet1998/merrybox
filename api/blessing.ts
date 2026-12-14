@@ -40,7 +40,9 @@ export async function generateBlessingWithEnv(
   const userPrompt = [
     `请帮我写一句中文圣诞节贺卡祝福语。`,
     `发送对象：${recipientDesc}`,
-    payload.toName?.trim() ? `对方称呼：${payload.toName.trim()}` : '',
+    payload.toName?.trim()
+      ? `对方称呼：${payload.toName.trim()}（贺卡抬头已写 Dear 称呼，正文开头不要再重复“XX：”或称呼抬头）`
+      : '',
     payload.fromName?.trim() ? `落款署名：${payload.fromName.trim()}（正文中不要重复写落款）` : '',
     `语言风格：${toneDesc}`,
     payload.hint?.trim() ? `补充关键词/场景：${payload.hint.trim()}` : '',

@@ -336,7 +336,7 @@ export async function exportGreetingCard(state: StudioState): Promise<ExportResu
 
   return {
     title: '圣诞专属贺卡',
-    subtitle: '方案 A 上下折卡高清图（含雪景画窗、祝福与金箔彩蛋券）',
+    subtitle: '上下折卡高清留念图，含冬日画窗与金箔彩蛋券',
     dimensions: '1080 × 1560 px',
     filename: `merrybox-card-${Date.now()}.png`,
     dataUrl: canvas.toDataURL('image/png'),
@@ -403,8 +403,8 @@ export async function exportRedPacketCover(state: StudioState): Promise<ExportRe
   }
 
   return {
-    title: '微信红包封面原图',
-    subtitle: '已按微信红包封面官方尺寸 957×1278 纯净导出（不含模拟按钮）',
+    title: '圣诞微信红包封面',
+    subtitle: '适配微信红包封面比例，发红包更有圣诞仪式感',
     dimensions: '957 × 1278 px',
     filename: `merrybox-redpacket-957x1278-${Date.now()}.png`,
     dataUrl: canvas.toDataURL('image/png'),
@@ -498,7 +498,7 @@ export async function exportAvatar(state: StudioState): Promise<ExportResult> {
 
   return {
     title: '圣诞专属头像',
-    subtitle: '1080×1080 高清方图，适配微信/小红书圆形与圆角头像',
+    subtitle: '适配微信与小红书头像，一键换上圣诞氛围',
     dimensions: '1080 × 1080 px',
     filename: `merrybox-avatar-${Date.now()}.png`,
     dataUrl: canvas.toDataURL('image/png'),
@@ -604,7 +604,7 @@ export async function exportWallpaper(state: StudioState): Promise<ExportResult>
   }
 
   return {
-    title: '9:16 圣诞锁屏壁纸',
+    title: '圣诞专属锁屏壁纸',
     subtitle: '顶部已为手机锁屏时钟预留留白区，设为锁屏直接对齐',
     dimensions: '1170 × 2532 px',
     filename: `merrybox-wallpaper-${Date.now()}.png`,

@@ -313,8 +313,52 @@ export const FoldableHolidayCard: React.FC<FoldableHolidayCardProps> = ({
     onVoucherChange({ enabled: true, title: next.title, detail: next.detail });
   };
 
+  const renderQuickUploadPills = () => (
+    <>
+      <button
+        type="button"
+        disabled={uploadingPhoto}
+        onClick={(e) => {
+          e.stopPropagation();
+          quickPhotoInputRef.current?.click();
+        }}
+        className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-white/35 bg-black/52 px-2.5 py-1 text-[10.5px] font-medium text-[#FFF7E6] shadow-md backdrop-blur-md transition hover:bg-black/68 active:scale-95 disabled:opacity-65"
+      >
+        {uploadingPhoto ? (
+          <Loader2 className="h-3 w-3 animate-spin" />
+        ) : (
+          <Camera className="h-3 w-3" />
+        )}
+        <span>{uploadingPhoto ? '处理中…' : isCustomPhoto ? '换照片' : '传合照'}</span>
+      </button>
+      {isCustomPhoto && onRestorePresetArtwork && (
+        <button
+          type="button"
+          aria-label="恢复默认插画"
+          title="恢复默认插画"
+          onClick={(e) => {
+            e.stopPropagation();
+            onRestorePresetArtwork();
+          }}
+          className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border border-white/30 bg-black/52 text-[#FFF7E6] shadow-md backdrop-blur-md transition hover:bg-black/68 active:scale-95"
+        >
+          <RotateCcw className="h-3 w-3" />
+        </button>
+      )}
+    </>
+  );
+
   return (
     <div className="flex w-full flex-col items-center gap-3">
+      {mode === 'studio' && onQuickUploadPhoto && (
+        <input
+          ref={quickPhotoInputRef}
+          type="file"
+          accept="image/*"
+          onChange={handleQuickPhotoFileChange}
+          className="hidden"
+        />
+      )}
       {/* Steady height stage wrapper so opening/closing runs on pure GPU transform with zero reflow */}
       <div
         onPointerMove={handleStagePointerMove}
@@ -818,43 +862,7 @@ export const FoldableHolidayCard: React.FC<FoldableHolidayCardProps> = ({
                     onClick={(e) => e.stopPropagation()}
                     className="pointer-events-auto absolute right-3 top-11 z-20 flex items-center gap-1"
                   >
-                    <input
-                      ref={quickPhotoInputRef}
-                      type="file"
-                      accept="image/*"
-                      onChange={handleQuickPhotoFileChange}
-                      className="hidden"
-                    />
-                    <button
-                      type="button"
-                      disabled={uploadingPhoto}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        quickPhotoInputRef.current?.click();
-                      }}
-                      className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-white/30 bg-black/48 px-2.5 py-1 text-[10.5px] font-medium text-[#FFF7E6] shadow-md backdrop-blur-md transition hover:bg-black/62 active:scale-95 disabled:opacity-65"
-                    >
-                      {uploadingPhoto ? (
-                        <Loader2 className="h-3 w-3 animate-spin" />
-                      ) : (
-                        <Camera className="h-3 w-3" />
-                      )}
-                      <span>{uploadingPhoto ? '处理中…' : isCustomPhoto ? '换照片' : '传合照'}</span>
-                    </button>
-                    {isCustomPhoto && onRestorePresetArtwork && (
-                      <button
-                        type="button"
-                        aria-label="恢复默认插画"
-                        title="恢复默认插画"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onRestorePresetArtwork();
-                        }}
-                        className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border border-white/25 bg-black/48 text-[#FFF7E6] shadow-md backdrop-blur-md transition hover:bg-black/65 active:scale-95"
-                      >
-                        <RotateCcw className="h-3 w-3" />
-                      </button>
-                    )}
+                    {renderQuickUploadPills()}
                   </div>
                 )}
 
@@ -1003,11 +1011,22 @@ export const FoldableHolidayCard: React.FC<FoldableHolidayCardProps> = ({
                     <button
                       type="button"
                       onClick={onOpenVisualEditor}
-                      className="absolute right-2 top-2 inline-flex cursor-pointer items-center gap-1 rounded-full border border-white/30 bg-black/50 px-2.5 py-0.5 text-[10px] font-medium text-[#FFF7E6] backdrop-blur-md transition active:scale-95"
+                      className="absolute left-2.5 top-2.5 z-20 inline-flex cursor-pointer items-center gap-1 rounded-full border border-white/30 bg-black/52 px-2.5 py-1 text-[10px] font-medium text-[#FFF7E6] backdrop-blur-md transition active:scale-95"
                     >
                       <ImagePlus className="h-3 w-3" />
-                      <span>换图</span>
+                      <span>选插画</span>
                     </button>
+                  )}
+
+                  {mode === 'studio' && isOpen && onQuickUploadPhoto && (
+                    <div
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onPointerUp={(e) => e.stopPropagation()}
+                      onClick={(e) => e.stopPropagation()}
+                      className="pointer-events-auto absolute right-2.5 top-2.5 z-20 flex items-center gap-1"
+                    >
+                      {renderQuickUploadPills()}
+                    </div>
                   )}
                 </div>
 

@@ -11,6 +11,13 @@ import type { SealRitualPhase } from './ThreeBookCard';
 
 const FEATURED_MERCH_IDS: PhysicalMerchItemId[] = ['postcard', 'keychain', 'mug'];
 
+const WARM_MERCH_LABEL: Record<PhysicalMerchItemId, string> = {
+  postcard: '棉卡明信片',
+  keychain: '随身小挂件',
+  mug: '暖手马克杯',
+  tote: '暖冬帆布袋',
+};
+
 interface SealEnvelopeModalProps {
   sealPhase: SealRitualPhase;
   toName: string;
@@ -337,14 +344,14 @@ export const SealEnvelopeModal: React.FC<SealEnvelopeModalProps> = ({
               <div className="mb-2 flex items-center justify-between gap-2 px-0.5">
                 <span className={`inline-flex items-center gap-1 text-[11px] font-semibold ${ui.headingClass}`}>
                   <Sparkles className={`h-3 w-3 shrink-0 ${ui.sealAccentTextClass}`} />
-                  <span>想让这份心意摸得到？</span>
+                  <span>把这份心意，留成手边小物</span>
                 </span>
                 <button
                   type="button"
                   onClick={() => handleOpenMerch('postcard')}
                   className={`shrink-0 cursor-pointer text-[10.5px] font-medium transition hover:opacity-100 ${ui.sealAccentTextClass}`}
                 >
-                  印成实物 ¥19.9 起 →
+                  暖心定制 · ¥19.9 起 →
                 </button>
               </div>
 
@@ -390,7 +397,7 @@ export const SealEnvelopeModal: React.FC<SealEnvelopeModalProps> = ({
                       )}
                     </div>
                     <p className={`mt-1 truncate text-[10.5px] font-semibold ${ui.headingClass}`}>
-                      {catalog.shortLabel}
+                      {WARM_MERCH_LABEL[spec.id] ?? catalog.shortLabel}
                     </p>
                     <p className={`text-[10px] font-bold ${ui.sealAccentTextClass}`}>
                       {catalog.price}
@@ -517,10 +524,10 @@ export const SealEnvelopeModal: React.FC<SealEnvelopeModalProps> = ({
 
               <div className="min-w-0 flex-1">
                 <p className={`font-serif-cn text-xs font-bold leading-snug ${ui.headingClass}`}>
-                  电子礼盒已备好，顺手印一份实体送给 {displayTo}？
+                  这份心意很珍贵，要留一件手边小物给 {displayTo} 吗？
                 </p>
                 <p className={`mt-0.5 text-[10.5px] leading-relaxed ${ui.mutedTextClass}`}>
-                  把这张专属图做成棉卡明信片 / 亚克力挂件，¥19.9 起
+                  把这张专属画面做成棉卡明信片或随身小挂件，让温暖一直都在
                 </p>
               </div>
             </div>
@@ -532,7 +539,7 @@ export const SealEnvelopeModal: React.FC<SealEnvelopeModalProps> = ({
                 className={`inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full py-2 text-[11.5px] font-semibold transition hover:brightness-110 active:scale-95 ${ui.ctaButtonClass}`}
               >
                 <Gift className="h-3.5 w-3.5" />
-                <span>去看看实物效果</span>
+                <span>看看实物样子</span>
               </button>
               <button
                 type="button"
@@ -542,7 +549,7 @@ export const SealEnvelopeModal: React.FC<SealEnvelopeModalProps> = ({
                 }}
                 className={`cursor-pointer rounded-full border px-3.5 py-2 text-[11px] font-medium transition active:scale-95 ${ui.glassPillInactive}`}
               >
-                暂不需要
+                先留在线上
               </button>
             </div>
           </motion.div>

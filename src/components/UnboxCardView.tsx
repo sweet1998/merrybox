@@ -418,10 +418,10 @@ export const UnboxCardView: React.FC<UnboxCardViewProps> = ({
               >
                 <div className="min-w-0">
                   <p className={`font-serif-cn truncate text-xs font-semibold ${ui.headingClass}`}>
-                    把这份专属回忆印成实物留念
+                    把这份温暖，留成手边的小物
                   </p>
                   <p className={`mt-0.5 truncate text-[10.5px] ${ui.mutedTextClass}`}>
-                    棉卡明信片 ¥19.9 · 亚克力挂件 ¥24.9 · 马克杯 ¥39.9
+                    棉卡明信片 ¥19.9 · 随身小挂件 ¥24.9 · 暖手马克杯 ¥39.9
                   </p>
                 </div>
                 <button
@@ -430,7 +430,7 @@ export const UnboxCardView: React.FC<UnboxCardViewProps> = ({
                   className={`inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full px-3.5 py-1.5 text-[11px] font-semibold transition hover:brightness-110 active:scale-95 ${ui.ctaButtonClass}`}
                 >
                   <Gift className="h-3 w-3" />
-                  <span>去定制</span>
+                  <span>留作纪念</span>
                 </button>
               </div>
             </motion.div>

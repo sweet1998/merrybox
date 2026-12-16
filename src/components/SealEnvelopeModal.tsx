@@ -1,11 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { motion } from 'motion/react';
-import { Check, Copy, QrCode } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
+import { Check, Copy, Gift, QrCode, Sparkles, X } from 'lucide-react';
 import { ATMOSPHERE_UI } from '../data/atmosphere';
+import { getMerchCatalogItem, type PhysicalMerchItemId } from '../data/merchCatalog';
 import { getOccasionPack } from '../data/occasions';
 import type { AtmosphereId, OccasionId } from '../types/studio';
 import { playEnvelopeSlideSound, playUnboxRevealSound, playWaxChargeTick } from '../utils/musicBox';
+import { MOCKUP_SPECS } from './previews/MerchMockupPreview';
 import type { SealRitualPhase } from './ThreeBookCard';
+
+const FEATURED_MERCH_IDS: PhysicalMerchItemId[] = ['postcard', 'keychain', 'mug'];
 
 interface SealEnvelopeModalProps {
   sealPhase: SealRitualPhase;
@@ -19,12 +23,14 @@ interface SealEnvelopeModalProps {
   exportingPoster?: boolean;
   fallbackShareText?: string | null;
   hasTrackStatus?: boolean;
+  postActionTrigger?: number;
   onArrivalGlow?: () => void;
   onSendLetter?: () => void;
   onCopyShareLink: () => Promise<boolean> | boolean | void;
   onNativeShare?: () => void;
   onOpenUnboxPreview: () => void;
   onOpenTrack?: () => void;
+  onOrderMerch?: (itemId: PhysicalMerchItemId) => void;
   onExportSharePoster: () => void;
   onExportCardImage: () => void;
   onWriteAnother: () => void;
@@ -64,16 +70,22 @@ export const SealEnvelopeModal: React.FC<SealEnvelopeModalProps> = ({
   exportingPoster = false,
   fallbackShareText = null,
   hasTrackStatus = false,
+  postActionTrigger = 0,
   onArrivalGlow,
   onCopyShareLink,
   onNativeShare,
   onOpenUnboxPreview,
   onOpenTrack,
+  onOrderMerch,
   onExportSharePoster,
   onExportCardImage,
   onWriteAnother,
 }) => {
   const [copied, setCopied] = useState(false);
+  const [showPostUpsell, setShowPostUpsell] = useState(false);
+  const [upsellDismissed, setUpsellDismissed] = useState(false);
+  const upsellTimerRef = useRef<number | null>(null);
+  const lastPostTriggerRef = useRef(postActionTrigger);
   const onArrivalGlowRef = useRef(onArrivalGlow);
   onArrivalGlowRef.current = onArrivalGlow;
   const ui = ATMOSPHERE_UI[atmosphere];
@@ -85,9 +97,25 @@ export const SealEnvelopeModal: React.FC<SealEnvelopeModalProps> = ({
       ? '/envelopes/unbox-aurora-poster.jpg'
       : '/envelopes/unbox-warm-poster.jpg';
 
+  const schedulePostUpsell = (delayMs: number) => {
+    if (!onOrderMerch || upsellDismissed) return;
+    if (upsellTimerRef.current !== null) {
+      window.clearTimeout(upsellTimerRef.current);
+    }
+    upsellTimerRef.current = window.setTimeout(() => {
+      setShowPostUpsell(true);
+    }, delayMs);
+  };
+
   useEffect(() => {
     if (sealPhase !== 'sent') {
       setCopied(false);
+      setShowPostUpsell(false);
+      setUpsellDismissed(false);
+      if (upsellTimerRef.current !== null) {
+        window.clearTimeout(upsellTimerRef.current);
+        upsellTimerRef.current = null;
+      }
       return;
     }
     playEnvelopeSlideSound();
@@ -101,8 +129,21 @@ export const SealEnvelopeModal: React.FC<SealEnvelopeModalProps> = ({
     return () => {
       window.clearTimeout(tickTimer);
       window.clearTimeout(arrivalTimer);
+      if (upsellTimerRef.current !== null) {
+        window.clearTimeout(upsellTimerRef.current);
+        upsellTimerRef.current = null;
+      }
     };
   }, [sealPhase]);
+
+  useEffect(() => {
+    if (postActionTrigger === lastPostTriggerRef.current) return;
+    lastPostTriggerRef.current = postActionTrigger;
+    if (sealPhase === 'sent') {
+      schedulePostUpsell(320);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [postActionTrigger, sealPhase]);
 
   useEffect(() => {
     if (!copied) return;
@@ -112,9 +153,22 @@ export const SealEnvelopeModal: React.FC<SealEnvelopeModalProps> = ({
 
   if (sealPhase !== 'sent') return null;
 
+  const featuredMockups = FEATURED_MERCH_IDS.map((id) => ({
+    spec: MOCKUP_SPECS.find((item) => item.id === id)!,
+    catalog: getMerchCatalogItem(id),
+  })).filter((entry) => Boolean(entry.spec));
+
+  const heroMockup = featuredMockups[0];
+
+  const handleOpenMerch = (itemId: PhysicalMerchItemId) => {
+    setShowPostUpsell(false);
+    setUpsellDismissed(true);
+    onOrderMerch?.(itemId);
+  };
+
   return (
-    <div className="pointer-events-none fixed inset-0 z-30 flex items-center justify-center overflow-y-auto px-6 pb-6 pt-16 sm:absolute">
-      <div className="pointer-events-auto flex max-w-[320px] flex-col items-center text-center">
+    <div className="pointer-events-none fixed inset-0 z-30 flex items-start justify-center overflow-y-auto overscroll-y-contain px-5 pb-12 pt-14 sm:absolute sm:items-center">
+      <div className="pointer-events-auto flex w-full max-w-[356px] flex-col items-center text-center">
         {/* Continuous Three-Act ~1.8s Gift Box Pack -> Seal -> Settle Keepsake Hero */}
         <motion.div
           initial={{ y: 78, scale: 1.34 }}
@@ -222,12 +276,15 @@ export const SealEnvelopeModal: React.FC<SealEnvelopeModalProps> = ({
             onClick={async () => {
               if (canCopyLink) {
                 const ok = await onCopyShareLink();
-                if (ok !== false) setCopied(true);
+                if (ok !== false) {
+                  setCopied(true);
+                  schedulePostUpsell(900);
+                }
               } else {
                 onExportCardImage();
               }
             }}
-            className={`mt-7 inline-flex cursor-pointer items-center justify-center gap-2 rounded-full px-6 py-3 text-xs font-semibold backdrop-blur-xl transition hover:brightness-110 active:scale-95 ${ui.ctaButtonClass}`}
+            className={`mt-6 inline-flex cursor-pointer items-center justify-center gap-2 rounded-full px-6 py-3 text-xs font-semibold backdrop-blur-xl transition hover:brightness-110 active:scale-95 ${ui.ctaButtonClass}`}
           >
             {canCopyLink ? (
               copied ? (
@@ -272,8 +329,80 @@ export const SealEnvelopeModal: React.FC<SealEnvelopeModalProps> = ({
             </div>
           )}
 
+          {/* Restrained Physical Keepsake Preview Strip (0 friction to primary sharing) */}
+          {onOrderMerch && featuredMockups.length > 0 && (
+            <div
+              className={`mt-5 w-full rounded-2xl border p-2.5 text-left backdrop-blur-xl ${ui.surfaceCardClass}`}
+            >
+              <div className="mb-2 flex items-center justify-between gap-2 px-0.5">
+                <span className={`inline-flex items-center gap-1 text-[11px] font-semibold ${ui.headingClass}`}>
+                  <Sparkles className={`h-3 w-3 shrink-0 ${ui.sealAccentTextClass}`} />
+                  <span>想让这份心意摸得到？</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => handleOpenMerch('postcard')}
+                  className={`shrink-0 cursor-pointer text-[10.5px] font-medium transition hover:opacity-100 ${ui.sealAccentTextClass}`}
+                >
+                  印成实物 ¥19.9 起 →
+                </button>
+              </div>
+
+              <div className="grid grid-cols-3 gap-1.5">
+                {featuredMockups.map(({ spec, catalog }) => (
+                  <button
+                    key={spec.id}
+                    type="button"
+                    onClick={() => handleOpenMerch(spec.id)}
+                    className={`group flex cursor-pointer flex-col overflow-hidden rounded-xl border p-1.5 text-left transition active:scale-95 ${
+                      atmosphere === 'cafe'
+                        ? 'border-[#C9A87C]/35 bg-[#FFF9EE]/90 hover:border-[#B68B56]/60'
+                        : 'border-white/12 bg-black/22 hover:border-white/25 hover:bg-black/32'
+                    }`}
+                  >
+                    <div className="relative aspect-square w-full overflow-hidden rounded-lg bg-[#EAE2D3]">
+                      <img
+                        src={spec.bgUrl}
+                        alt={catalog.title}
+                        draggable={false}
+                        className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                      />
+                      {artworkUrl && (
+                        <div
+                          style={{
+                            left: `${spec.slot.leftPct}%`,
+                            top: `${spec.slot.topPct}%`,
+                            width: `${spec.slot.widthPct}%`,
+                            height: `${spec.slot.heightPct}%`,
+                            borderRadius: `${Math.max(2, Math.round(spec.slot.radiusPx * 0.45))}px`,
+                            mixBlendMode: spec.blendMultiply ? 'multiply' : 'normal',
+                            opacity: spec.blendMultiply ? 0.92 : 0.94,
+                          }}
+                          className="pointer-events-none absolute overflow-hidden"
+                        >
+                          <img
+                            src={artworkUrl}
+                            alt=""
+                            style={cssFilter ? { filter: cssFilter } : undefined}
+                            className="h-full w-full object-cover"
+                          />
+                        </div>
+                      )}
+                    </div>
+                    <p className={`mt-1 truncate text-[10.5px] font-semibold ${ui.headingClass}`}>
+                      {catalog.shortLabel}
+                    </p>
+                    <p className={`text-[10px] font-bold ${ui.sealAccentTextClass}`}>
+                      {catalog.price}
+                    </p>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           <div
-            className={`mt-5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-[11px] font-medium ${ui.mutedTextClass}`}
+            className={`mt-4 flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-[11px] font-medium ${ui.mutedTextClass}`}
           >
             {canNativeShare && canCopyLink && onNativeShare && (
               <>
@@ -333,6 +462,92 @@ export const SealEnvelopeModal: React.FC<SealEnvelopeModalProps> = ({
           </div>
         </motion.div>
       </div>
+
+      {/* Non-Blocking Post-Action Soft Upsell Card (slides up smoothly AFTER user copies/saves) */}
+      <AnimatePresence>
+        {showPostUpsell && !upsellDismissed && onOrderMerch && heroMockup && (
+          <motion.div
+            initial={{ opacity: 0, y: 28, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 20, scale: 0.96 }}
+            transition={{ type: 'spring', stiffness: 360, damping: 28 }}
+            className={`pointer-events-auto fixed bottom-4 left-1/2 z-40 w-[calc(100%-24px)] max-w-[392px] -translate-x-1/2 rounded-2xl border p-3 text-left shadow-2xl backdrop-blur-xl sm:absolute ${ui.drawerClass}`}
+          >
+            <button
+              type="button"
+              aria-label="暂不需要"
+              onClick={() => {
+                setShowPostUpsell(false);
+                setUpsellDismissed(true);
+              }}
+              className={`absolute right-2.5 top-2.5 cursor-pointer rounded-full p-1 opacity-70 transition hover:opacity-100 ${ui.mutedTextClass}`}
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+
+            <div className="flex items-center gap-3 pr-5">
+              <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-white/20 bg-[#EAE2D3] shadow-md">
+                <img
+                  src={heroMockup.spec.bgUrl}
+                  alt={heroMockup.catalog.title}
+                  className="h-full w-full object-cover"
+                />
+                {artworkUrl && (
+                  <div
+                    style={{
+                      left: `${heroMockup.spec.slot.leftPct}%`,
+                      top: `${heroMockup.spec.slot.topPct}%`,
+                      width: `${heroMockup.spec.slot.widthPct}%`,
+                      height: `${heroMockup.spec.slot.heightPct}%`,
+                      borderRadius: '3px',
+                      mixBlendMode: heroMockup.spec.blendMultiply ? 'multiply' : 'normal',
+                      opacity: 0.93,
+                    }}
+                    className="pointer-events-none absolute overflow-hidden"
+                  >
+                    <img
+                      src={artworkUrl}
+                      alt=""
+                      style={cssFilter ? { filter: cssFilter } : undefined}
+                      className="h-full w-full object-cover"
+                    />
+                  </div>
+                )}
+              </div>
+
+              <div className="min-w-0 flex-1">
+                <p className={`font-serif-cn text-xs font-bold leading-snug ${ui.headingClass}`}>
+                  电子礼盒已备好，顺手印一份实体送给 {displayTo}？
+                </p>
+                <p className={`mt-0.5 text-[10.5px] leading-relaxed ${ui.mutedTextClass}`}>
+                  把这张专属图做成棉卡明信片 / 亚克力挂件，¥19.9 起
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-2.5 flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => handleOpenMerch('postcard')}
+                className={`inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full py-2 text-[11.5px] font-semibold transition hover:brightness-110 active:scale-95 ${ui.ctaButtonClass}`}
+              >
+                <Gift className="h-3.5 w-3.5" />
+                <span>去看看实物效果</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowPostUpsell(false);
+                  setUpsellDismissed(true);
+                }}
+                className={`cursor-pointer rounded-full border px-3.5 py-2 text-[11px] font-medium transition active:scale-95 ${ui.glassPillInactive}`}
+              >
+                暂不需要
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };

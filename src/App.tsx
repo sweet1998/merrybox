@@ -4,7 +4,6 @@ import {
   ArrowLeft,
   Check,
   ChevronDown,
-  Download,
   Gift,
   MailOpen,
   PackageCheck,
@@ -12,8 +11,6 @@ import {
   PenLine,
   Send,
   Snowflake,
-  UserCircle2,
-  WalletCards,
 } from 'lucide-react';
 import { getArtworkById } from './data/artworks';
 import { getFilterById } from './data/filters';
@@ -47,15 +44,12 @@ import {
 import { fetchDefaultOccasion } from './services/merchOrderService';
 import { loadSentCards, saveSentCard, updateSentCardReceipt } from './services/sentCardsStore';
 import type {
-  AvatarFrameId,
   BlessingState,
   CardReceipt,
   ExportResult,
   FilterId,
-  MerchTypeId,
   MusicTrackId,
   OccasionId,
-  RedPacketBadgeId,
   SentCardRecord,
   StickerInstance,
   StudioState,
@@ -63,12 +57,8 @@ import type {
   VoucherState,
 } from './types/studio';
 import {
-  exportAvatar,
   exportGreetingCard,
-  exportMerchShowcase,
-  exportRedPacketCover,
   exportSharePoster,
-  exportWallpaper,
   resolveArtworkUrl,
 } from './utils/exporters';
 import { primeMobileInteractiveMedia } from './utils/mobileSensors';
@@ -84,21 +74,6 @@ const ExportModal = lazy(() =>
 const UnboxCardView = lazy(() =>
   import('./components/UnboxCardView').then((m) => ({ default: m.UnboxCardView }))
 );
-const RedPacketPreview = lazy(() =>
-  import('./components/previews/RedPacketPreview').then((m) => ({ default: m.RedPacketPreview }))
-);
-const AvatarWallpaperPreview = lazy(() =>
-  import('./components/previews/AvatarWallpaperPreview').then((m) => ({
-    default: m.AvatarWallpaperPreview,
-  }))
-);
-const MerchMockupPreview = lazy(() =>
-  import('./components/previews/MerchMockupPreview').then((m) => ({
-    default: m.MerchMockupPreview,
-  }))
-);
-
-type MerchBundleTab = 'redpacket' | 'avatar' | 'merch';
 
 function buildInitialState(): { state: StudioState; explicitOccasion: boolean } {
   const { occasionId, explicit } =
@@ -177,19 +152,19 @@ export function App(): React.ReactElement {
   const [customOrderOpen, setCustomOrderOpen] = useState(false);
   const [customOrderItem, setCustomOrderItem] = useState<PhysicalMerchItemId>('postcard');
   const [occasionMenuOpen, setOccasionMenuOpen] = useState(false);
+  const [preparedCardId, setPreparedCardId] = useState<string | null>(null);
+  const [postShareUpsellSeq, setPostShareUpsellSeq] = useState(0);
+  const pendingPosterUpsellRef = useRef(false);
   const orderCardCacheRef = useRef<{ fingerprint: string; id: string; shareUrl: string } | null>(
     null
   );
   const userTouchedOccasionRef = useRef(initialBoot.explicitOccasion);
-  const [viewMode, setViewMode] = useState<'studio' | 'bundle'>('studio');
-  const [bundleTab, setBundleTab] = useState<MerchBundleTab>('redpacket');
   const [isBookOpen, setIsBookOpen] = useState(false);
   const [isEditingLetter, setIsEditingLetter] = useState(false);
   const [activeSheet, setActiveSheet] = useState<'visual' | null>(null);
   const [visualSection, setVisualSection] = useState<AssetEditorSection>('artwork');
   const [sealPhase, setSealPhase] = useState<SealRitualPhase>('idle');
   const [generatingBlessing, setGeneratingBlessing] = useState(false);
-  const [exporting, setExporting] = useState(false);
   const [exportingPoster, setExportingPoster] = useState(false);
   const [exportResult, setExportResult] = useState<ExportResult | null>(null);
   const [unboxPreviewOpen, setUnboxPreviewOpen] = useState(false);
@@ -384,7 +359,9 @@ export function App(): React.ReactElement {
   }, [shortCardId, trackToken]);
 
   const recordPreparedShare = (res: CreateShortShareResult) => {
-    if (!res.ok || res.mode !== 'short' || !res.ownerToken) return;
+    if (!res.ok || res.mode !== 'short') return;
+    setPreparedCardId(res.id);
+    if (!res.ownerToken) return;
     if (savedShortIdsRef.current.has(res.id)) return;
     savedShortIdsRef.current.add(res.id);
     const next = saveSentCard({
@@ -403,6 +380,8 @@ export function App(): React.ReactElement {
   useEffect(() => {
     if (sealPhase !== 'sent') {
       setPreparedShareUrl(null);
+      setPreparedCardId(null);
+      pendingPosterUpsellRef.current = false;
       preparingShareRef.current = null;
       return;
     }
@@ -652,13 +631,6 @@ export function App(): React.ReactElement {
     }));
   };
 
-  const handleMoveSticker = (uid: string, x: number, y: number) => {
-    setState((prev) => ({
-      ...prev,
-      stickers: prev.stickers.map((s) => (s.uid === uid ? { ...s, x, y } : s)),
-    }));
-  };
-
   const handleUpdateSticker = (uid: string, patch: Partial<StickerInstance>) => {
     setState((prev) => ({
       ...prev,
@@ -674,27 +646,15 @@ export function App(): React.ReactElement {
     }));
   };
 
-  const handleExport = async (target: 'card' | MerchBundleTab) => {
-    setExporting(true);
+  const handleExportCard = async () => {
     try {
-      let result: ExportResult;
-      if (target === 'card') {
-        result = await exportGreetingCard(state);
-      } else if (target === 'redpacket') {
-        result = await exportRedPacketCover(state);
-      } else if (target === 'avatar') {
-        result =
-          state.avatarSubMode === 'avatar'
-            ? await exportAvatar(state)
-            : await exportWallpaper(state);
-      } else {
-        result = await exportMerchShowcase(state);
+      const result = await exportGreetingCard(state);
+      if (sealPhase === 'sent') {
+        pendingPosterUpsellRef.current = true;
       }
       setExportResult(result);
     } catch (err) {
       showToast(err instanceof Error ? err.message : '图片导出失败，请重试');
-    } finally {
-      setExporting(false);
     }
   };
 
@@ -708,7 +668,7 @@ export function App(): React.ReactElement {
           : await createShortCardShareUrl(state);
         if (!res.ok) {
           showToast(res.reason);
-          await handleExport('card');
+          await handleExportCard();
           return;
         }
         shareUrl = res.url;
@@ -716,6 +676,7 @@ export function App(): React.ReactElement {
         recordPreparedShare(res);
       }
       const result = await exportSharePoster(state, shareUrl);
+      pendingPosterUpsellRef.current = true;
       setExportResult(result);
     } catch (err) {
       showToast(err instanceof Error ? err.message : '海报生成失败，请重试');
@@ -798,16 +759,20 @@ export function App(): React.ReactElement {
     if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
       try {
         await navigator.share({
-          title: 'MerryBox · 圣诞来信',
+          title: `MerryBox · ${occasionPack.name}`,
           text: buildShareInvitationBody(state),
           url: shareUrl,
         });
+        setPostShareUpsellSeq((n) => n + 1);
         return;
       } catch (err) {
         if (err instanceof DOMException && err.name === 'AbortError') return;
       }
     }
-    await writeClipboardWithFallback(`${buildShareInvitationBody(state)}\n${shareUrl}`);
+    const copied = await writeClipboardWithFallback(`${buildShareInvitationBody(state)}\n${shareUrl}`);
+    if (copied) {
+      setPostShareUpsellSeq((n) => n + 1);
+    }
   };
 
   const handleWriteAnother = () => {
@@ -869,15 +834,6 @@ export function App(): React.ReactElement {
     return null;
   };
 
-  const bundleExportLabel =
-    bundleTab === 'redpacket'
-      ? '保存节日分享海报'
-      : bundleTab === 'avatar'
-        ? state.avatarSubMode === 'avatar'
-          ? '保存圣诞头像'
-          : '保存锁屏壁纸'
-        : '保存实拍周边套装';
-
   return (
     <div
       onDoubleClick={(e) => {
@@ -898,9 +854,9 @@ export function App(): React.ReactElement {
       <div
         className={`relative z-10 mx-auto flex h-full w-full max-w-[430px] flex-col overflow-hidden backdrop-blur-md transition-colors duration-700 sm:h-[min(844px,calc(100dvh-2.5rem))] sm:min-h-[680px] sm:rounded-[36px] ${ui.shellClass}`}
       >
-        {/* Top Header with Segmented Card / Merch Switch */}
+        {/* Pure Top Header (Single focused studio flow) */}
         <header className="relative z-40 flex shrink-0 items-center justify-between gap-2 px-3.5 py-2.5">
-          {sealPhase !== 'idle' && viewMode === 'studio' ? (
+          {sealPhase !== 'idle' ? (
             <button
               type="button"
               onClick={() => {
@@ -913,20 +869,20 @@ export function App(): React.ReactElement {
               返回贺卡
             </button>
           ) : (
-            <div className="relative flex items-center gap-1">
+            <div className="relative flex items-center gap-1.5">
               <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[#D1433E] to-[#A62925] text-[#FFF8EC] shadow-sm ring-1 ring-white/25">
                 <Gift className="h-3.5 w-3.5" />
               </div>
-              <span className={`font-serif-cn text-[13px] font-bold tracking-tight ${ui.headingClass}`}>
+              <span className={`font-serif-cn text-[14px] font-bold tracking-wide ${ui.headingClass}`}>
                 MerryBox
               </span>
-              {sealPhase === 'idle' && viewMode === 'studio' && (
+              {sealPhase === 'idle' && (
                 <button
                   type="button"
                   onClick={() => setOccasionMenuOpen((prev) => !prev)}
                   aria-expanded={occasionMenuOpen}
                   aria-label="切换节日主题"
-                  className={`inline-flex cursor-pointer items-center gap-0.5 whitespace-nowrap rounded-full border px-1.5 py-0.5 text-[10px] font-semibold backdrop-blur-md transition active:scale-95 ${ui.glassPillInactive}`}
+                  className={`inline-flex cursor-pointer items-center gap-0.5 whitespace-nowrap rounded-full border px-2 py-0.5 text-[10.5px] font-semibold backdrop-blur-md transition active:scale-95 ${ui.glassPillInactive}`}
                 >
                   <span>{occasionPack.shortName}</span>
                   <ChevronDown className="h-2.5 w-2.5" />
@@ -961,42 +917,7 @@ export function App(): React.ReactElement {
             </div>
           )}
 
-          {sealPhase === 'idle' && (
-            <div
-              role="tablist"
-              aria-label="创作模式切换"
-              className={`inline-flex items-center rounded-full border p-0.5 backdrop-blur-md ${ui.surfaceCardClass}`}
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={viewMode === 'studio'}
-                onClick={() => setViewMode('studio')}
-                className={`cursor-pointer rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
-                  viewMode === 'studio' ? ui.chipActiveClass : ui.mutedTextClass
-                }`}
-              >
-                贺卡
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={viewMode === 'bundle'}
-                onClick={() => {
-                  setActiveSheet(null);
-                  setState((prev) => ({ ...prev, selectedStickerUid: null }));
-                  setViewMode('bundle');
-                }}
-                className={`cursor-pointer rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
-                  viewMode === 'bundle' ? ui.chipActiveClass : ui.mutedTextClass
-                }`}
-              >
-                周边
-              </button>
-            </div>
-          )}
-
-          <div className="flex shrink-0 items-center gap-1">
+          <div className="flex shrink-0 items-center gap-1.5">
             <button
               type="button"
               aria-label="飘一场雪"
@@ -1037,9 +958,8 @@ export function App(): React.ReactElement {
           </div>
         </header>
 
-        {viewMode === 'studio' ? (
-          <>
-            {/* Pure Stage for Top-Fold Card & One-Shot Gift Box Dispatch */}
+        <>
+          {/* Pure Stage for Top-Fold Card & One-Shot Gift Box Dispatch */}
             <main
               className={`flex flex-1 flex-col items-center justify-start overflow-x-hidden px-3 pt-1 ${
                 isBookOpen && sealPhase === 'idle'
@@ -1122,6 +1042,7 @@ export function App(): React.ReactElement {
                   exportingPoster={exportingPoster}
                   fallbackShareText={fallbackShareText}
                   hasTrackStatus={sentCards.length > 0}
+                  postActionTrigger={postShareUpsellSeq}
                   onArrivalGlow={() => triggerSnowStorm()}
                   onSendLetter={() => {
                     setSealPhase('sent');
@@ -1131,11 +1052,12 @@ export function App(): React.ReactElement {
                   onNativeShare={handleNativeShare}
                   onOpenUnboxPreview={() => setUnboxPreviewOpen(true)}
                   onOpenTrack={() => setSentModalOpen(true)}
+                  onOrderMerch={(itemId) => openCustomOrder(itemId)}
                   onExportSharePoster={() => {
                     void handleExportSharePoster();
                   }}
                   onExportCardImage={() => {
-                    void handleExport('card');
+                    void handleExportCard();
                   }}
                   onWriteAnother={handleWriteAnother}
                 />
@@ -1306,161 +1228,7 @@ export function App(): React.ReactElement {
                 </motion.div>
               )}
             </AnimatePresence>
-          </>
-        ) : (
-          /* 同款圣诞周边礼包视图 */
-          <main className="flex-1 space-y-4 overflow-y-auto overscroll-y-contain px-4 pb-8 pt-2">
-            <div className="text-center">
-              <h2 className={`font-serif-cn text-base font-bold ${ui.headingClass}`}>
-                同款圣诞周边礼包
-              </h2>
-              <p className={`mt-0.5 text-[11px] ${ui.subTextClass}`}>
-                已自动同步你定制的封面与贴纸，一键导出整套物料
-              </p>
-            </div>
-
-            <div className={`grid grid-cols-3 gap-1.5 rounded-2xl border p-1 ${ui.surfaceCardClass}`}>
-              {(
-                [
-                  { id: 'redpacket', label: '节日海报', icon: WalletCards },
-                  { id: 'avatar', label: '头像壁纸', icon: UserCircle2 },
-                  { id: 'merch', label: '实拍周边', icon: Gift },
-                ] as const
-              ).map((tab) => {
-                const Icon = tab.icon;
-                const active = bundleTab === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => setBundleTab(tab.id)}
-                    className={`relative flex items-center justify-center gap-1 rounded-xl py-2 text-xs font-medium transition ${
-                      active
-                        ? atmosphere === 'cafe'
-                          ? 'text-[#FFFDF9]'
-                          : atmosphere === 'aurora'
-                            ? 'text-[#0B1B30]'
-                            : atmosphere === 'market'
-                              ? 'text-[#0F261E]'
-                              : 'text-[#2B120C]'
-                        : ui.chipInactiveClass
-                    }`}
-                  >
-                    {active && (
-                      <motion.span
-                        layoutId="bundle-tab-pill"
-                        transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                        className={`pointer-events-none absolute inset-0 rounded-xl ${ui.glassPillActive}`}
-                      />
-                    )}
-                    <Icon className="relative z-10 h-3.5 w-3.5" />
-                    <span className="relative z-10">{tab.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <section
-              aria-label="周边礼包实时预览"
-              className={`rounded-2xl border p-3 ${ui.surfaceCardClass}`}
-            >
-              <Suspense
-                fallback={
-                  <div className={`py-16 text-center text-xs ${ui.mutedTextClass}`}>
-                    正在加载周边预览…
-                  </div>
-                }
-              >
-                {bundleTab === 'redpacket' && (
-                  <RedPacketPreview
-                    state={state}
-                    artworkUrl={artworkUrl}
-                    atmosphere={atmosphere}
-                    onSelectBadge={(redPacketBadge: RedPacketBadgeId) =>
-                      setState((prev) => ({ ...prev, redPacketBadge }))
-                    }
-                    onSelectSticker={(uid) =>
-                      setState((prev) => ({ ...prev, selectedStickerUid: uid }))
-                    }
-                    onMoveSticker={handleMoveSticker}
-                    onRemoveSticker={handleRemoveSticker}
-                  />
-                )}
-
-                {bundleTab === 'avatar' && (
-                  <AvatarWallpaperPreview
-                    state={state}
-                    artworkUrl={artworkUrl}
-                    atmosphere={atmosphere}
-                    onSubModeChange={(avatarSubMode) =>
-                      setState((prev) => ({ ...prev, avatarSubMode }))
-                    }
-                    onSelectFrame={(avatarFrame: AvatarFrameId) =>
-                      setState((prev) => ({ ...prev, avatarFrame }))
-                    }
-                    onToggleCountdown={() =>
-                      setState((prev) => ({
-                        ...prev,
-                        showWallpaperCountdown: !prev.showWallpaperCountdown,
-                      }))
-                    }
-                    onSelectSticker={(uid) =>
-                      setState((prev) => ({ ...prev, selectedStickerUid: uid }))
-                    }
-                    onMoveSticker={handleMoveSticker}
-                    onRemoveSticker={handleRemoveSticker}
-                  />
-                )}
-
-                {bundleTab === 'merch' && (
-                  <MerchMockupPreview
-                    state={state}
-                    artworkUrl={artworkUrl}
-                    atmosphere={atmosphere}
-                    onSelectMerch={(merchType: MerchTypeId) =>
-                      setState((prev) => ({ ...prev, merchType }))
-                    }
-                    onOrderMerch={(itemId) => openCustomOrder(itemId)}
-                  />
-                )}
-              </Suspense>
-            </section>
-
-            {bundleTab === 'merch' ? (
-              <div className="space-y-2">
-                <button
-                  type="button"
-                  onClick={() =>
-                    openCustomOrder(state.merchType === 'all' ? 'postcard' : state.merchType)
-                  }
-                  className={`flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl px-4 py-3 text-sm font-semibold transition hover:brightness-110 active:scale-[0.98] ${ui.ctaButtonClass}`}
-                >
-                  <Gift className="h-4 w-4" />
-                  <span>把这张图印成实物 · ¥19.9 起</span>
-                </button>
-                <button
-                  type="button"
-                  disabled={exporting}
-                  onClick={() => void handleExport('merch')}
-                  className={`flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border px-4 py-2.5 text-xs font-medium transition active:scale-[0.98] disabled:opacity-60 ${ui.glassPillInactive}`}
-                >
-                  <Download className="h-3.5 w-3.5" />
-                  <span>{exporting ? '正在合成高清图…' : '保存实拍周边预览图'}</span>
-                </button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                disabled={exporting}
-                onClick={() => void handleExport(bundleTab)}
-                className={`flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl px-4 py-3 text-sm font-semibold transition hover:brightness-110 active:scale-[0.98] disabled:opacity-60 ${ui.ctaButtonClass}`}
-              >
-                <Download className="h-4 w-4" />
-                {exporting ? '正在合成高清图…' : bundleExportLabel}
-              </button>
-            )}
-          </main>
-        )}
+        </>
       </div>
 
       {/* Floating Toast */}
@@ -1483,7 +1251,13 @@ export function App(): React.ReactElement {
         <ExportModal
           result={exportResult}
           atmosphere={atmosphere}
-          onClose={() => setExportResult(null)}
+          onClose={() => {
+            setExportResult(null);
+            if (sealPhase === 'sent' && pendingPosterUpsellRef.current) {
+              pendingPosterUpsellRef.current = false;
+              setPostShareUpsellSeq((n) => n + 1);
+            }
+          }}
         />
       </Suspense>
 
@@ -1513,6 +1287,7 @@ export function App(): React.ReactElement {
         artworkUrl={artworkUrl}
         filterId={state.filterId}
         initialItemId={customOrderItem}
+        existingCardId={sealPhase === 'sent' ? preparedCardId : null}
         ensureCardId={ensureStudioOrderCardId}
         onToast={showToast}
         onClose={() => setCustomOrderOpen(false)}

@@ -3,7 +3,13 @@ set -euo pipefail
 export PATH="/usr/local/bin:$PATH"
 
 REPO_URL="${REPO_URL:-https://github.com/sweet1998/merrybox.git}"
-TARBALL_URL="${TARBALL_URL:-https://github.com/sweet1998/merrybox/archive/refs/heads/main.tar.gz}"
+USE_PREBUILT="${USE_PREBUILT:-1}"
+DEPLOY_BRANCH="${DEPLOY_BRANCH:-deploy-bundle}"
+TARGET_BRANCH="${TARGET_BRANCH:-main}"
+if [ "$USE_PREBUILT" = "1" ]; then
+  TARGET_BRANCH="$DEPLOY_BRANCH"
+fi
+TARBALL_URL="${TARBALL_URL:-https://github.com/sweet1998/merrybox/archive/refs/heads/${TARGET_BRANCH}.tar.gz}"
 APP_DIR="${APP_DIR:-/opt/merrybox}"
 NODE_VERSION="v20.18.1"
 NODE_TARBALL="node-${NODE_VERSION}-linux-x64-glibc-217.tar.xz"
@@ -60,43 +66,52 @@ fi
 NODE_BIN="$(command -v node)"
 echo "Using Node binary: ${NODE_BIN} ($(${NODE_BIN} -v))"
 
-echo ">>> [3/6] Syncing repository into ${APP_DIR}..."
+echo ">>> [3/6] Syncing ${TARGET_BRANCH} into ${APP_DIR}..."
+CARDS_BACKUP=""
+if [ -f "${APP_DIR}/.merrybox-cards.json" ]; then
+  CARDS_BACKUP="$(mktemp)"
+  cp "${APP_DIR}/.merrybox-cards.json" "$CARDS_BACKUP"
+fi
+
 if command -v git >/dev/null 2>&1; then
   if [ -d "${APP_DIR}/.git" ]; then
     cd "$APP_DIR"
-    git fetch origin main
-    git reset --hard origin/main
+    git fetch origin "$TARGET_BRANCH"
+    git reset --hard FETCH_HEAD
   else
     rm -rf "$APP_DIR"
-    git clone --branch main "$REPO_URL" "$APP_DIR"
+    git clone --depth 1 --branch "$TARGET_BRANCH" "$REPO_URL" "$APP_DIR"
     cd "$APP_DIR"
   fi
 else
   echo "git not found; downloading source tarball..."
   TMP_SRC="$(mktemp -d)"
   curl -fsSL "$TARBALL_URL" -o "${TMP_SRC}/merrybox.tar.gz"
-  CARDS_BACKUP=""
-  if [ -f "${APP_DIR}/.merrybox-cards.json" ]; then
-    CARDS_BACKUP="${TMP_SRC}/cards-backup.json"
-    cp "${APP_DIR}/.merrybox-cards.json" "$CARDS_BACKUP"
-  fi
   rm -rf "$APP_DIR"
   mkdir -p "$APP_DIR"
   tar -xzf "${TMP_SRC}/merrybox.tar.gz" -C "$APP_DIR" --strip-components=1
-  if [ -n "$CARDS_BACKUP" ]; then
-    mv "$CARDS_BACKUP" "${APP_DIR}/.merrybox-cards.json"
-  fi
   rm -rf "$TMP_SRC"
   cd "$APP_DIR"
 fi
 
-echo ">>> [4/6] Installing dependencies and building production bundle..."
-if [ -f package-lock.json ]; then
-  npm ci
-else
-  npm install
+if [ -n "$CARDS_BACKUP" ]; then
+  mv "$CARDS_BACKUP" "${APP_DIR}/.merrybox-cards.json"
 fi
-npm run build
+
+if [ "$USE_PREBUILT" = "1" ]; then
+  echo ">>> [4/6] Using prebuilt bundle (skipping npm ci / vite build)..."
+  rm -rf "${APP_DIR}/node_modules"
+  test -f "${APP_DIR}/server.mjs"
+  test -f "${APP_DIR}/dist/index.html"
+else
+  echo ">>> [4/6] Installing dependencies and building production bundle..."
+  if [ -f package-lock.json ]; then
+    npm ci
+  else
+    npm install
+  fi
+  npm run build
+fi
 
 echo ">>> [5/6] Detecting available web port & configuring systemd..."
 PORT=80
@@ -132,6 +147,14 @@ systemctl restart merrybox
 if command -v firewall-cmd >/dev/null 2>&1 && systemctl is-active --quiet firewalld; then
   firewall-cmd --permanent --add-port="${PORT}/tcp" >/dev/null 2>&1 || true
   firewall-cmd --reload >/dev/null 2>&1 || true
+fi
+
+if command -v iptables >/dev/null 2>&1; then
+  BLOCK_RULES="$(iptables -L INPUT -n 2>/dev/null | grep -E 'DROP|REJECT' || true)"
+  if [ -n "$BLOCK_RULES" ]; then
+    echo "Notice: iptables INPUT contains DROP/REJECT rules (ensure tcp dpt:${PORT} is allowed):"
+    echo "$BLOCK_RULES"
+  fi
 fi
 
 echo ">>> [6/6] Verifying live health..."

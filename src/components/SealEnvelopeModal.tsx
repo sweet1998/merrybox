@@ -2,7 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { Check, Copy, QrCode } from 'lucide-react';
 import { ATMOSPHERE_UI } from '../data/atmosphere';
-import type { AtmosphereId } from '../types/studio';
+import { getOccasionPack } from '../data/occasions';
+import type { AtmosphereId, OccasionId } from '../types/studio';
 import { playEnvelopeSlideSound, playUnboxRevealSound, playWaxChargeTick } from '../utils/musicBox';
 import type { SealRitualPhase } from './ThreeBookCard';
 
@@ -10,6 +11,7 @@ interface SealEnvelopeModalProps {
   sealPhase: SealRitualPhase;
   toName: string;
   atmosphere: AtmosphereId;
+  occasionId?: OccasionId;
   artworkUrl?: string;
   cssFilter?: string;
   canCopyLink: boolean;
@@ -54,6 +56,7 @@ export const SealEnvelopeModal: React.FC<SealEnvelopeModalProps> = ({
   sealPhase,
   toName,
   atmosphere,
+  occasionId = 'christmas',
   artworkUrl,
   cssFilter,
   canCopyLink,
@@ -74,6 +77,7 @@ export const SealEnvelopeModal: React.FC<SealEnvelopeModalProps> = ({
   const onArrivalGlowRef = useRef(onArrivalGlow);
   onArrivalGlowRef.current = onArrivalGlow;
   const ui = ATMOSPHERE_UI[atmosphere];
+  const pack = getOccasionPack(occasionId);
   const hasTo = Boolean(toName.trim());
   const displayTo = toName.trim() || '好友';
   const boxPosterUrl =
@@ -207,10 +211,10 @@ export const SealEnvelopeModal: React.FC<SealEnvelopeModalProps> = ({
           className="flex flex-col items-center will-change-transform"
         >
           <h2 className={`font-serif-cn text-xl font-semibold tracking-wide ${ui.headingClass}`}>
-            {hasTo ? `写给 ${displayTo} 的圣诞礼盒已备好` : '你的圣诞礼盒已备好'}
+            {hasTo ? `写给 ${displayTo} 的${pack.name}已备好` : `你的${pack.name}已备好`}
           </h2>
           <p className={`mt-2 text-xs leading-relaxed ${ui.subTextClass}`}>
-            发给{hasTo ? ` ${displayTo}` : '好友'}，TA 擦开冬日雾窗即可展开你的贺卡
+            发给{hasTo ? ` ${displayTo}` : '好友'}，TA 擦开窗雾即可展开你的专属礼盒
           </p>
 
           <button

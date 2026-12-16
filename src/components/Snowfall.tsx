@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import type { AtmosphereId } from '../types/studio';
+import type { AtmosphereId, ParticleMode } from '../types/studio';
 import { playSnowChimeSound } from '../utils/musicBox';
 
 export interface SnowStormTrigger {
@@ -11,9 +11,17 @@ export interface SnowStormTrigger {
 interface SnowfallProps {
   stormTrigger?: SnowStormTrigger | null;
   atmosphere?: AtmosphereId;
+  particleMode?: ParticleMode;
   onStormChange?: (active: boolean) => void;
   onShakeDetected?: () => void;
 }
+
+const CONFETTI_PALETTE = [
+  'rgba(255, 198, 130,',
+  'rgba(246, 152, 178,',
+  'rgba(164, 218, 255,',
+  'rgba(255, 232, 168,',
+];
 
 interface Flake {
   x: number;
@@ -25,6 +33,7 @@ interface Flake {
   phase: number;
   layer: 0 | 1 | 2;
   gold: boolean;
+  tintIndex: number;
   burst: boolean;
   life: number;
   maxLife: number;
@@ -39,6 +48,7 @@ interface Flake {
 export const Snowfall: React.FC<SnowfallProps> = ({
   stormTrigger = null,
   atmosphere = 'aurora',
+  particleMode = 'snow',
   onStormChange,
   onShakeDetected,
 }) => {
@@ -48,9 +58,11 @@ export const Snowfall: React.FC<SnowfallProps> = ({
   const lastTriggerIdRef = useRef<number>(0);
   const flakesRef = useRef<Flake[]>([]);
   const atmosphereRef = useRef(atmosphere);
+  const particleModeRef = useRef(particleMode);
   const onStormChangeRef = useRef(onStormChange);
   const onShakeRef = useRef(onShakeDetected);
   atmosphereRef.current = atmosphere;
+  particleModeRef.current = particleMode;
   onStormChangeRef.current = onStormChange;
   onShakeRef.current = onShakeDetected;
 
@@ -82,6 +94,7 @@ export const Snowfall: React.FC<SnowfallProps> = ({
       phase: Math.random() * Math.PI * 2,
       layer,
       gold: Boolean(options?.gold),
+      tintIndex: Math.floor(Math.random() * CONFETTI_PALETTE.length),
       burst: Boolean(options?.burst),
       life: 0,
       maxLife: options?.burst ? 95 + Math.random() * 45 : 220 + Math.random() * 120,
@@ -257,19 +270,38 @@ export const Snowfall: React.FC<SnowfallProps> = ({
         }
 
         const alpha = f.alpha * fadeOut;
+        const mode = particleModeRef.current;
+
+        if (mode === 'confetti') {
+          ctx.save();
+          ctx.translate(f.x, f.y);
+          ctx.rotate(f.phase * 1.4);
+          const prefix = CONFETTI_PALETTE[f.tintIndex % CONFETTI_PALETTE.length];
+          ctx.fillStyle = `${prefix} ${alpha.toFixed(3)})`;
+          ctx.fillRect(-f.r * 0.9, -f.r * 0.45, f.r * 1.8, f.r * 0.9);
+          ctx.restore();
+          continue;
+        }
+
         const grad = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.r);
-        if (f.gold) {
+        if (mode === 'spark' || f.gold) {
           grad.addColorStop(
             0,
-            isCafe
-              ? `rgba(198, 146, 52, ${alpha})`
-              : isAurora
-                ? `rgba(182, 232, 255, ${alpha})`
-                : `rgba(255, 240, 194, ${alpha})`
+            mode === 'spark'
+              ? `rgba(255, 244, 206, ${alpha})`
+              : isCafe
+                ? `rgba(198, 146, 52, ${alpha})`
+                : isAurora
+                  ? `rgba(182, 232, 255, ${alpha})`
+                  : `rgba(255, 240, 194, ${alpha})`
           );
           grad.addColorStop(
             0.55,
-            isAurora ? `rgba(126, 224, 220, ${alpha * 0.5})` : `rgba(212, 175, 106, ${alpha * 0.55})`
+            mode === 'spark'
+              ? `rgba(246, 186, 86, ${alpha * 0.65})`
+              : isAurora
+                ? `rgba(126, 224, 220, ${alpha * 0.5})`
+                : `rgba(212, 175, 106, ${alpha * 0.55})`
           );
           grad.addColorStop(1, 'rgba(212, 175, 106, 0)');
         } else {

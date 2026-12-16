@@ -1,10 +1,17 @@
 import type { PhysicalMerchItemId } from '../data/merchCatalog';
+import { isValidOccasionId } from '../data/occasions';
+import type { OccasionId } from '../types/studio';
 
 export interface MerchRuntimeConfig {
   wechatId: string;
   qrUrl: string;
   serviceName: string;
   deliveryNote: string;
+}
+
+interface RuntimeConfigCache {
+  defaultOccasion: OccasionId;
+  merch: MerchRuntimeConfig;
 }
 
 const DEFAULT_MERCH_CONFIG: MerchRuntimeConfig = {
@@ -14,41 +21,61 @@ const DEFAULT_MERCH_CONFIG: MerchRuntimeConfig = {
   deliveryNote: '支持 1 件起订 · 48 小时印制发货',
 };
 
-let cachedConfig: MerchRuntimeConfig | null = null;
-let inflightConfigPromise: Promise<MerchRuntimeConfig> | null = null;
+let cachedRuntimeConfig: RuntimeConfigCache | null = null;
+let inflightConfigPromise: Promise<RuntimeConfigCache> | null = null;
 
-export async function fetchMerchConfig(): Promise<MerchRuntimeConfig> {
-  if (cachedConfig) return cachedConfig;
+async function loadRuntimeConfig(): Promise<RuntimeConfigCache> {
+  if (cachedRuntimeConfig) return cachedRuntimeConfig;
   if (inflightConfigPromise) return inflightConfigPromise;
 
   inflightConfigPromise = (async () => {
     try {
       const res = await fetch('/api/config');
-      if (!res.ok) return DEFAULT_MERCH_CONFIG;
-      const data = (await res.json()) as { merch?: Partial<MerchRuntimeConfig> };
-      const merch = data?.merch;
-      if (!merch || typeof merch !== 'object') return DEFAULT_MERCH_CONFIG;
-      cachedConfig = {
-        wechatId: typeof merch.wechatId === 'string' ? merch.wechatId : '',
-        qrUrl: typeof merch.qrUrl === 'string' ? merch.qrUrl : '',
-        serviceName:
-          typeof merch.serviceName === 'string' && merch.serviceName.trim()
-            ? merch.serviceName.trim()
-            : DEFAULT_MERCH_CONFIG.serviceName,
-        deliveryNote:
-          typeof merch.deliveryNote === 'string' && merch.deliveryNote.trim()
-            ? merch.deliveryNote.trim()
-            : DEFAULT_MERCH_CONFIG.deliveryNote,
+      if (!res.ok) return { defaultOccasion: 'christmas', merch: DEFAULT_MERCH_CONFIG };
+      const data = (await res.json()) as {
+        defaultOccasion?: unknown;
+        merch?: Partial<MerchRuntimeConfig>;
       };
-      return cachedConfig;
+      const defaultOccasion: OccasionId =
+        typeof data.defaultOccasion === 'string' && isValidOccasionId(data.defaultOccasion)
+          ? data.defaultOccasion
+          : 'christmas';
+      const merch = data?.merch;
+      const normalizedMerch: MerchRuntimeConfig =
+        !merch || typeof merch !== 'object'
+          ? DEFAULT_MERCH_CONFIG
+          : {
+              wechatId: typeof merch.wechatId === 'string' ? merch.wechatId : '',
+              qrUrl: typeof merch.qrUrl === 'string' ? merch.qrUrl : '',
+              serviceName:
+                typeof merch.serviceName === 'string' && merch.serviceName.trim()
+                  ? merch.serviceName.trim()
+                  : DEFAULT_MERCH_CONFIG.serviceName,
+              deliveryNote:
+                typeof merch.deliveryNote === 'string' && merch.deliveryNote.trim()
+                  ? merch.deliveryNote.trim()
+                  : DEFAULT_MERCH_CONFIG.deliveryNote,
+            };
+      cachedRuntimeConfig = { defaultOccasion, merch: normalizedMerch };
+      return cachedRuntimeConfig;
     } catch {
-      return DEFAULT_MERCH_CONFIG;
+      return { defaultOccasion: 'christmas', merch: DEFAULT_MERCH_CONFIG };
     } finally {
       inflightConfigPromise = null;
     }
   })();
 
   return inflightConfigPromise;
+}
+
+export async function fetchMerchConfig(): Promise<MerchRuntimeConfig> {
+  const cfg = await loadRuntimeConfig();
+  return cfg.merch;
+}
+
+export async function fetchDefaultOccasion(): Promise<OccasionId> {
+  const cfg = await loadRuntimeConfig();
+  return cfg.defaultOccasion;
 }
 
 export async function logMerchInquiry(params: {

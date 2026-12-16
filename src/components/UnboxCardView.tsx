@@ -7,9 +7,14 @@ import {
   resolveAtmosphere,
   syncDocumentAtmosphereColor,
 } from '../data/atmosphere';
+import {
+  getOccasionPack,
+  getOccasionTimeLockLabel,
+  getOccasionTimeLockTargetMs,
+} from '../data/occasions';
 import type { SharedCardPayload } from '../services/shareCodec';
 import { createShortCardShareUrl, reportCardOpened, submitVoucherReceipt } from '../services/shareCodec';
-import type { AtmosphereId, CardReceipt, StudioState, TimeLockId } from '../types/studio';
+import type { AtmosphereId, CardReceipt, StudioState } from '../types/studio';
 import {
   exportAvatar,
   exportGreetingCard,
@@ -41,12 +46,6 @@ interface UnboxCardViewProps {
   onBackToStudio: () => void;
   onReplyToSender?: (replyTo: string, replyFrom: string) => void;
   onExportReady: (dataUrl: string, filename: string, meta?: ExportMeta) => void;
-}
-
-function getTargetTimestamp(lock: TimeLockId): number | null {
-  if (lock === 'eve') return new Date('2026-12-24T20:00:00+08:00').getTime();
-  if (lock === 'christmas') return new Date('2026-12-25T00:00:00+08:00').getTime();
-  return null;
 }
 
 function formatRemaining(ms: number): string {
@@ -97,10 +96,12 @@ export const UnboxCardView: React.FC<UnboxCardViewProps> = ({
     setReceipt(initialReceipt);
   }, [initialReceipt]);
 
+  const occasionId = payload.occasionId ?? 'christmas';
+  const pack = getOccasionPack(occasionId);
   const resolvedAtmo =
     atmosphere ?? resolveAtmosphere(customArtworkUrl ? 'upload' : 'preset', payload.presetId);
   const ui = ATMOSPHERE_UI[resolvedAtmo];
-  const targetMs = getTargetTimestamp(payload.timeLock);
+  const targetMs = getOccasionTimeLockTargetMs(occasionId, payload.timeLock);
   const remainingMs = targetMs ? Math.max(0, targetMs - nowMs) : 0;
   const isLocked = Boolean(targetMs && remainingMs > 0 && !bypassLock);
 
@@ -109,7 +110,9 @@ export const UnboxCardView: React.FC<UnboxCardViewProps> = ({
 
   useEffect(() => {
     const prevTitle = document.title;
-    document.title = toLabel ? `写给 ${toLabel} 的圣诞来信 · MerryBox` : '你有一封圣诞来信 · MerryBox';
+    document.title = toLabel
+      ? `写给 ${toLabel} 的${pack.name} · MerryBox`
+      : `你有一份${pack.name} · MerryBox`;
     const onFirstGesture = () => unlockMobileAudio();
     window.addEventListener('pointerdown', onFirstGesture, { once: true, passive: true });
     return () => {
@@ -153,6 +156,7 @@ export const UnboxCardView: React.FC<UnboxCardViewProps> = ({
   }));
 
   const buildMockStudioState = (): StudioState => ({
+    occasionId,
     artworkSource: customArtworkUrl ? 'upload' : 'preset',
     presetId: payload.presetId,
     uploadedDataUrl: customArtworkUrl,
@@ -281,6 +285,7 @@ export const UnboxCardView: React.FC<UnboxCardViewProps> = ({
       <Snowfall
         stormTrigger={stormTrigger}
         atmosphere={resolvedAtmo}
+        particleMode={pack.particleMode}
         onShakeDetected={() => triggerSnowStorm()}
       />
       <MagicCursorTrail atmosphere={resolvedAtmo} />
@@ -338,6 +343,7 @@ export const UnboxCardView: React.FC<UnboxCardViewProps> = ({
           <FoldableHolidayCard
             isOpen={cardOpened}
             atmosphere={resolvedAtmo}
+            occasionId={occasionId}
             artworkUrl={artworkUrl}
             filterId={payload.filterId}
             stickers={stickersWithUid}
@@ -462,10 +468,11 @@ export const UnboxCardView: React.FC<UnboxCardViewProps> = ({
       {!frostDismissed && (
         <FrostyWindowUnbox
           atmosphere={resolvedAtmo}
+          occasionId={occasionId}
           toName={payload.toName}
           fromName={payload.fromName}
           isLocked={isLocked}
-          lockLabel={payload.timeLock === 'eve' ? '平安夜 20:00 开启' : '圣诞夜 00:00 开启'}
+          lockLabel={getOccasionTimeLockLabel(occasionId, payload.timeLock)}
           remainingText={formatRemaining(remainingMs)}
           isPreviewMode={isPreviewMode}
           onBypassLock={() => setBypassLock(true)}

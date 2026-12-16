@@ -517,8 +517,14 @@ async function handleBlessingApi(req, res) {
   const recipientDesc = RECIPIENT_LABELS[payload.recipientType || 'friend'] || '朋友';
   const toneDesc = TONE_LABELS[payload.tone || 'warm'] || TONE_LABELS.warm;
   const maxLen = payload.tone === 'short' ? '16到28个字' : '32到60个字';
+  const occasionLabel =
+    payload.occasionId === 'newyear'
+      ? '2027 跨年新年'
+      : payload.occasionId === 'birthday'
+        ? '生日'
+        : '圣诞节';
   const userPrompt = [
-    '请帮我写一句中文圣诞节贺卡祝福语。',
+    `请帮我写一句中文${occasionLabel}贺卡祝福语。`,
     `发送对象：${recipientDesc}`,
     payload.toName?.trim()
       ? `对方称呼：${payload.toName.trim()}（贺卡抬头已写 Dear 称呼，正文开头不要再重复“XX：”或称呼抬头）`
@@ -581,7 +587,12 @@ function handleConfigApi(req, res) {
     sendJson(res, 405, { error: 'Method Not Allowed' });
     return;
   }
+  const rawOccasion = (RUNTIME_ENV.DEFAULT_OCCASION || 'christmas').trim();
+  const defaultOccasion = ['christmas', 'newyear', 'birthday'].includes(rawOccasion)
+    ? rawOccasion
+    : 'christmas';
   sendJson(res, 200, {
+    defaultOccasion,
     merch: {
       wechatId: (RUNTIME_ENV.MERCH_WECHAT_ID || '').trim(),
       qrUrl: (RUNTIME_ENV.MERCH_QR_URL || '').trim(),

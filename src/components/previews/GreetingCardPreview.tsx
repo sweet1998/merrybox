@@ -93,6 +93,7 @@ export const GreetingCardPreview: React.FC<GreetingCardPreviewProps> = ({
         <FoldableHolidayCard
           isOpen={isBookOpen}
           atmosphere={atmosphere}
+          occasionId={state.occasionId}
           artworkUrl={artworkUrl}
           filterId={state.filterId}
           stickers={state.stickers}

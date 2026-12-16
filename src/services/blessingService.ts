@@ -1,7 +1,8 @@
-import { pickCuratedBlessing } from '../data/blessings';
-import type { BlessingTone, RecipientType } from '../types/studio';
+import { pickOccasionBlessing } from '../data/occasions';
+import type { BlessingTone, OccasionId, RecipientType } from '../types/studio';
 
 export interface GenerateBlessingParams {
+  occasionId?: OccasionId;
   recipientType: RecipientType;
   tone: BlessingTone;
   toName: string;
@@ -12,11 +13,13 @@ export interface GenerateBlessingParams {
 export async function generateChristmasBlessing(
   params: GenerateBlessingParams
 ): Promise<{ text: string; source: 'ai' | 'curated' }> {
+  const occasionId: OccasionId = params.occasionId ?? 'christmas';
   try {
     const res = await fetch('/api/blessing', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
+        occasionId,
         recipientType: params.recipientType,
         tone: params.tone,
         toName: params.toName,
@@ -35,7 +38,8 @@ export async function generateChristmasBlessing(
   }
 
   return {
-    text: pickCuratedBlessing(
+    text: pickOccasionBlessing(
+      occasionId,
       params.recipientType,
       params.tone,
       params.toName,

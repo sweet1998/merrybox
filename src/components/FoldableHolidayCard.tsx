@@ -14,8 +14,8 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { ATMOSPHERE_UI } from '../data/atmosphere';
-import { pickCuratedBlessing, VOUCHER_PRESETS } from '../data/blessings';
 import { getFilterById } from '../data/filters';
+import { getOccasionPack, pickOccasionBlessing } from '../data/occasions';
 import { getStickerById } from '../data/stickers';
 import { compressUploadedImage } from '../services/shareCodec';
 import type {
@@ -23,6 +23,7 @@ import type {
   BlessingState,
   CardReceipt,
   FilterId,
+  OccasionId,
   RecipientType,
   StickerInstance,
   VoucherState,
@@ -32,6 +33,7 @@ import { ScratchVoucher } from './ScratchVoucher';
 interface FoldableHolidayCardProps {
   isOpen: boolean;
   atmosphere: AtmosphereId;
+  occasionId?: OccasionId;
   artworkUrl: string;
   filterId: FilterId;
   stickers?: StickerInstance[];
@@ -163,6 +165,7 @@ const UNFOLD_TRANSITION = { duration: 1.18, ease: [0.22, 0.08, 0.2, 1] as const 
 export const FoldableHolidayCard: React.FC<FoldableHolidayCardProps> = ({
   isOpen,
   atmosphere,
+  occasionId = 'christmas',
   artworkUrl,
   filterId,
   stickers = [],
@@ -192,6 +195,7 @@ export const FoldableHolidayCard: React.FC<FoldableHolidayCardProps> = ({
 }) => {
   const ui = ATMOSPHERE_UI[atmosphere];
   const theme = CARD_THEME[atmosphere];
+  const pack = getOccasionPack(occasionId);
   const cssFilter = getFilterById(filterId).cssFilter;
 
   const cleanTo = toName.trim() || 'Friend';
@@ -303,8 +307,9 @@ export const FoldableHolidayCard: React.FC<FoldableHolidayCardProps> = ({
 
   const cycleVoucherPreset = () => {
     if (!onVoucherChange) return;
-    const idx = VOUCHER_PRESETS.findIndex((p) => p.title === voucher.title);
-    const next = VOUCHER_PRESETS[(idx + 1 + VOUCHER_PRESETS.length) % VOUCHER_PRESETS.length];
+    const list = pack.voucherPresets;
+    const idx = list.findIndex((p) => p.title === voucher.title);
+    const next = list[(idx + 1 + list.length) % list.length];
     onVoucherChange({ enabled: true, title: next.title, detail: next.detail });
   };
 
@@ -464,7 +469,7 @@ export const FoldableHolidayCard: React.FC<FoldableHolidayCardProps> = ({
                       <span
                         className={`rounded-full border px-2 py-0.5 text-[10px] font-medium tracking-wider ${theme.paperBorder} ${theme.mutedClass}`}
                       >
-                        2026.12.25
+                        {pack.dateBadge}
                       </span>
                     </div>
                   </div>
@@ -482,7 +487,8 @@ export const FoldableHolidayCard: React.FC<FoldableHolidayCardProps> = ({
                               key={tab.id}
                               type="button"
                               onClick={() => {
-                                const nextText = pickCuratedBlessing(
+                                const nextText = pickOccasionBlessing(
+                                  occasionId,
                                   tab.id,
                                   blessing.tone,
                                   blessing.toName,
@@ -801,7 +807,7 @@ export const FoldableHolidayCard: React.FC<FoldableHolidayCardProps> = ({
 
                 <div className="pointer-events-none absolute inset-x-0 top-3 flex justify-center px-3">
                   <span className="rounded-full border border-white/25 bg-black/38 px-3 py-0.5 text-[9px] font-semibold tracking-[0.22em] text-[#FFF4DC] backdrop-blur-md">
-                    MERRY CHRISTMAS · 2026
+                    {pack.coverStamp}
                   </span>
                 </div>
 
@@ -855,7 +861,7 @@ export const FoldableHolidayCard: React.FC<FoldableHolidayCardProps> = ({
                 <div className="pointer-events-none absolute inset-x-3.5 bottom-3 flex items-end justify-between gap-2 rounded-2xl border border-white/18 bg-black/42 px-3 py-2 text-white backdrop-blur-md">
                   <div className="min-w-0">
                     <p className="text-[8.5px] tracking-[0.2em] uppercase text-white/65">
-                      Winter Keepsake
+                      {pack.coverKeepsake}
                     </p>
                     <p className="font-display truncate text-sm font-semibold italic text-[#FFF7E6]">
                       For {coverTo}
@@ -1009,17 +1015,17 @@ export const FoldableHolidayCard: React.FC<FoldableHolidayCardProps> = ({
                 <div className="relative z-10 mt-2 flex items-center justify-between gap-2 px-1">
                   <div className="min-w-0">
                     <p className={`font-serif-cn truncate text-[12px] font-semibold ${theme.salutationClass}`}>
-                      冬日来信 · 见字如面
+                      {pack.upperTitle}
                     </p>
                     <p className={`font-display truncate text-[9.5px] italic opacity-75 ${theme.mutedClass}`}>
-                      Warm wishes for a magical winter
+                      {pack.upperSubtitle}
                     </p>
                   </div>
                   <div
                     className={`flex h-9 w-9 shrink-0 -rotate-10 flex-col items-center justify-center rounded-full border text-center leading-none ${theme.postmarkClass}`}
                   >
-                    <span className="text-[6.5px] font-bold tracking-wider">NOEL</span>
-                    <span className="mt-0.5 text-[6px] font-semibold">12.25</span>
+                    <span className="text-[6.5px] font-bold tracking-wider">{pack.postmarkTop}</span>
+                    <span className="mt-0.5 text-[6px] font-semibold">{pack.postmarkBottom}</span>
                   </div>
                 </div>
               </div>

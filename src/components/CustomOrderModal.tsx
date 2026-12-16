@@ -162,7 +162,7 @@ export const CustomOrderModal: React.FC<CustomOrderModalProps> = ({
             </div>
             <div className="min-w-0">
               <h3 className={`font-serif-cn truncate text-base font-bold ${ui.headingClass}`}>
-                定制专属圣诞实物
+                定制专属实物周边
               </h3>
               <p className={`truncate text-[11px] ${ui.mutedTextClass}`}>{config.serviceName}</p>
             </div>

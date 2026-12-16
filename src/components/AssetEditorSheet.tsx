@@ -16,12 +16,14 @@ import {
 import { ARTWORK_PRESETS } from '../data/artworks';
 import { ATMOSPHERE_UI } from '../data/atmosphere';
 import { FILTER_PRESETS } from '../data/filters';
+import { getOccasionPack } from '../data/occasions';
 import { STICKER_PRESETS } from '../data/stickers';
 import { compressUploadedImage } from '../services/shareCodec';
 import type {
   AtmosphereId,
   FilterId,
   MusicTrackId,
+  OccasionId,
   StickerInstance,
   StudioState,
   TimeLockId,
@@ -32,6 +34,7 @@ export type AssetEditorSection = 'artwork' | 'filter' | 'sticker' | 'mood';
 interface AssetEditorSheetProps {
   state: StudioState;
   atmosphere: AtmosphereId;
+  occasionId?: OccasionId;
   activeSection: AssetEditorSection;
   onSectionChange: (section: AssetEditorSection) => void;
   onSelectPreset: (presetId: string) => void;
@@ -49,18 +52,15 @@ const MUSIC_OPTIONS: Array<{ id: MusicTrackId; label: string }> = [
   { id: 'wish', label: '祝你圣诞快乐' },
   { id: 'jingle', label: '铃儿响叮当' },
   { id: 'silent', label: '平安夜' },
+  { id: 'newyear', label: '友谊地久天长' },
+  { id: 'birthday', label: '生日快乐' },
   { id: 'none', label: '静音' },
-];
-
-const TIME_LOCK_OPTIONS: Array<{ id: TimeLockId; label: string }> = [
-  { id: 'none', label: '立即开启' },
-  { id: 'eve', label: '平安夜 20:00' },
-  { id: 'christmas', label: '圣诞夜 00:00' },
 ];
 
 export const AssetEditorSheet: React.FC<AssetEditorSheetProps> = ({
   state,
   atmosphere,
+  occasionId = 'christmas',
   activeSection,
   onSectionChange,
   onSelectPreset,
@@ -75,6 +75,7 @@ export const AssetEditorSheet: React.FC<AssetEditorSheetProps> = ({
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const ui = ATMOSPHERE_UI[atmosphere];
+  const timeLockOptions = getOccasionPack(occasionId).timeLocks;
   const activePillText =
     atmosphere === 'cafe'
       ? 'text-[#FFFDF9]'
@@ -347,7 +348,7 @@ export const AssetEditorSheet: React.FC<AssetEditorSheetProps> = ({
               <span>雾窗开启时间</span>
             </div>
             <div className="flex flex-wrap gap-1.5">
-              {TIME_LOCK_OPTIONS.map((opt) => {
+              {timeLockOptions.map((opt) => {
                 const active = state.timeLock === opt.id;
                 return (
                   <button

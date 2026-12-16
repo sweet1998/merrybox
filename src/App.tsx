@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowLeft,
   Check,
+  ChevronDown,
   Download,
   Gift,
   MailOpen,
@@ -14,11 +15,17 @@ import {
   UserCircle2,
   WalletCards,
 } from 'lucide-react';
-import { ARTWORK_PRESETS, getArtworkById } from './data/artworks';
+import { getArtworkById } from './data/artworks';
 import { getFilterById } from './data/filters';
 import { ATMOSPHERE_UI, defaultEnvelopeForAtmosphere, resolveAtmosphere, syncDocumentAtmosphereColor } from './data/atmosphere';
-import { pickCuratedBlessing } from './data/blessings';
 import type { PhysicalMerchItemId } from './data/merchCatalog';
+import {
+  ALL_OCCASION_VOUCHER_DETAILS,
+  getOccasionPack,
+  OCCASION_LIST,
+  pickOccasionBlessing,
+  resolveOccasionFromQuery,
+} from './data/occasions';
 import { AssetEditorSheet, type AssetEditorSection } from './components/AssetEditorSheet';
 import { MagicCursorTrail } from './components/MagicCursorTrail';
 import { GreetingCardPreview } from './components/previews/GreetingCardPreview';
@@ -37,6 +44,7 @@ import {
   type CreateShortShareResult,
   type SharedCardPayload,
 } from './services/shareCodec';
+import { fetchDefaultOccasion } from './services/merchOrderService';
 import { loadSentCards, saveSentCard, updateSentCardReceipt } from './services/sentCardsStore';
 import type {
   AvatarFrameId,
@@ -46,6 +54,7 @@ import type {
   FilterId,
   MerchTypeId,
   MusicTrackId,
+  OccasionId,
   RedPacketBadgeId,
   SentCardRecord,
   StickerInstance,
@@ -91,42 +100,55 @@ const MerchMockupPreview = lazy(() =>
 
 type MerchBundleTab = 'redpacket' | 'avatar' | 'merch';
 
-const INITIAL_BLESSING_TEXT = pickCuratedBlessing('lover', 'warm', '');
+function buildInitialState(): { state: StudioState; explicitOccasion: boolean } {
+  const { occasionId, explicit } =
+    typeof window !== 'undefined'
+      ? resolveOccasionFromQuery(window.location.search)
+      : { occasionId: 'christmas' as OccasionId, explicit: false };
+  const pack = getOccasionPack(occasionId);
+  const presetAtmo = getArtworkById(pack.defaultPresetId).atmosphere;
+  const firstVoucher = pack.voucherPresets[0];
 
-const INITIAL_STATE: StudioState = {
-  artworkSource: 'preset',
-  presetId: ARTWORK_PRESETS[0].id,
-  uploadedDataUrl: null,
-  filterId: 'original',
-  stickers: [],
-  selectedStickerUid: null,
-  blessing: {
-    toName: '',
-    fromName: '',
-    recipientType: 'lover',
-    tone: 'warm',
-    text: INITIAL_BLESSING_TEXT,
-    source: 'curated',
-  },
-  cardTemplate: 'foil',
-  redPacketBadge: 'gold-frame',
-  showSafeZone: false,
-  avatarSubMode: 'avatar',
-  avatarFrame: 'holly-wreath',
-  showWallpaperCountdown: true,
-  merchType: 'all',
-  envelopeStyle: defaultEnvelopeForAtmosphere(ARTWORK_PRESETS[0].atmosphere),
-  waxSeal: 'heart',
-  musicTrack: 'wish',
-  timeLock: 'none',
-  voucher: {
-    enabled: true,
-    title: '圣诞夜大餐券',
-    detail: '平安夜火锅/漂亮饭我请客，不许AA！',
-  },
-};
+  return {
+    explicitOccasion: explicit,
+    state: {
+      occasionId,
+      artworkSource: 'preset',
+      presetId: pack.defaultPresetId,
+      uploadedDataUrl: null,
+      filterId: 'original',
+      stickers: [],
+      selectedStickerUid: null,
+      blessing: {
+        toName: '',
+        fromName: '',
+        recipientType: 'lover',
+        tone: 'warm',
+        text: pickOccasionBlessing(occasionId, 'lover', 'warm', ''),
+        source: 'curated',
+      },
+      cardTemplate: 'foil',
+      redPacketBadge: 'gold-frame',
+      showSafeZone: false,
+      avatarSubMode: 'avatar',
+      avatarFrame: 'holly-wreath',
+      showWallpaperCountdown: true,
+      merchType: 'all',
+      envelopeStyle: defaultEnvelopeForAtmosphere(presetAtmo),
+      waxSeal: 'heart',
+      musicTrack: pack.defaultMusicTrack,
+      timeLock: 'none',
+      voucher: {
+        enabled: true,
+        title: firstVoucher.title,
+        detail: firstVoucher.detail,
+      },
+    },
+  };
+}
 
 export function App(): React.ReactElement {
+  const initialBoot = useMemo(() => buildInitialState(), []);
   const sharedCardFromUrl = useMemo<SharedCardPayload | null>(
     () => decodeCardFromUrl(window.location.search),
     []
@@ -137,7 +159,7 @@ export function App(): React.ReactElement {
   );
   const trackToken = useMemo<string | null>(() => extractTrackToken(window.location.search), []);
 
-  const [state, setState] = useState<StudioState>(INITIAL_STATE);
+  const [state, setState] = useState<StudioState>(initialBoot.state);
   const [loadedShortCard, setLoadedShortCard] = useState<{
     payload: SharedCardPayload;
     customArtworkUrl?: string | null;
@@ -154,9 +176,11 @@ export function App(): React.ReactElement {
   const [sentModalOpen, setSentModalOpen] = useState(false);
   const [customOrderOpen, setCustomOrderOpen] = useState(false);
   const [customOrderItem, setCustomOrderItem] = useState<PhysicalMerchItemId>('postcard');
+  const [occasionMenuOpen, setOccasionMenuOpen] = useState(false);
   const orderCardCacheRef = useRef<{ fingerprint: string; id: string; shareUrl: string } | null>(
     null
   );
+  const userTouchedOccasionRef = useRef(initialBoot.explicitOccasion);
   const [viewMode, setViewMode] = useState<'studio' | 'bundle'>('studio');
   const [bundleTab, setBundleTab] = useState<MerchBundleTab>('redpacket');
   const [isBookOpen, setIsBookOpen] = useState(false);
@@ -178,6 +202,7 @@ export function App(): React.ReactElement {
   const preparingShareRef = useRef<Promise<CreateShortShareResult> | null>(null);
   const savedShortIdsRef = useRef<Set<string>>(new Set());
 
+  const occasionPack = getOccasionPack(state.occasionId);
   const atmosphere = resolveAtmosphere(state.artworkSource, state.presetId);
   const ui = ATMOSPHERE_UI[atmosphere];
   const artworkUrl = resolveArtworkUrl(state);
@@ -198,6 +223,62 @@ export function App(): React.ReactElement {
   useEffect(() => {
     syncDocumentAtmosphereColor(atmosphere);
   }, [atmosphere]);
+
+  useEffect(() => {
+    document.title = `MerryBox · ${occasionPack.brandSubtitle}`;
+  }, [occasionPack.brandSubtitle]);
+
+  const applyOccasionPack = (nextOccasionId: OccasionId, silent = false) => {
+    const nextPack = getOccasionPack(nextOccasionId);
+    setOccasionMenuOpen(false);
+    setState((prev) => {
+      const nextPresetId =
+        prev.artworkSource === 'preset' ? nextPack.defaultPresetId : prev.presetId;
+      const nextEnvelope =
+        prev.artworkSource === 'preset'
+          ? defaultEnvelopeForAtmosphere(getArtworkById(nextPresetId).atmosphere)
+          : prev.envelopeStyle;
+      const nextText =
+        prev.blessing.source === 'custom'
+          ? prev.blessing.text
+          : pickOccasionBlessing(
+              nextOccasionId,
+              prev.blessing.recipientType,
+              prev.blessing.tone,
+              prev.blessing.toName
+            );
+      const isPresetVoucher = ALL_OCCASION_VOUCHER_DETAILS.includes(prev.voucher.title);
+      const nextVoucher = isPresetVoucher
+        ? { ...prev.voucher, ...nextPack.voucherPresets[0] }
+        : prev.voucher;
+      return {
+        ...prev,
+        occasionId: nextOccasionId,
+        presetId: nextPresetId,
+        envelopeStyle: nextEnvelope,
+        musicTrack: nextPack.defaultMusicTrack,
+        timeLock: 'none',
+        blessing: { ...prev.blessing, text: nextText },
+        voucher: nextVoucher,
+      };
+    });
+    if (!silent) {
+      showToast(`已切换为「${nextPack.name}」主题`);
+    }
+  };
+
+  useEffect(() => {
+    if (initialBoot.explicitOccasion || shortCardId || sharedCardFromUrl) return;
+    let active = true;
+    void fetchDefaultOccasion().then((serverDefault) => {
+      if (!active || userTouchedOccasionRef.current || serverDefault === 'christmas') return;
+      applyOccasionPack(serverDefault, true);
+    });
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     let startX = 0;
@@ -533,6 +614,7 @@ export function App(): React.ReactElement {
     setGeneratingBlessing(true);
     try {
       const result = await generateChristmasBlessing({
+        occasionId: state.occasionId,
         recipientType: state.blessing.recipientType,
         tone: state.blessing.tone,
         toName: state.blessing.toName,
@@ -645,6 +727,19 @@ export function App(): React.ReactElement {
   const buildShareInvitationBody = (s: StudioState): string => {
     const to = s.blessing.toName.trim();
     const from = s.blessing.fromName.trim();
+    const occ = s.occasionId;
+    if (occ === 'newyear') {
+      if (to && from) return `${from} 给 ${to} 留了一份 2027 跨年礼盒，点开擦亮窗景查收 ✨`;
+      if (to) return `写给 ${to} 的 2027 跨年礼盒已备好，点开擦亮窗景查收 ✨`;
+      if (from) return `${from} 给你留了一份 2027 跨年礼盒，点开擦亮窗景查收 ✨`;
+      return '给你留了一份 2027 跨年礼盒，点开擦亮窗景查收 ✨';
+    }
+    if (occ === 'birthday') {
+      if (to && from) return `${from} 给 ${to} 准备了一份生日惊喜礼盒，点开擦亮微光查收 🎂`;
+      if (to) return `写给 ${to} 的生日惊喜礼盒已备好，点开擦亮微光查收 🎂`;
+      if (from) return `${from} 给你准备了一份生日惊喜礼盒，点开擦亮微光查收 🎂`;
+      return '给你准备了一份生日惊喜礼盒，点开擦亮微光查收 🎂';
+    }
     if (to && from) {
       return `${from} 给 ${to} 留了一扇圣诞冬日窗，点开擦开窗雾查收 ❄️`;
     }
@@ -723,7 +818,8 @@ export function App(): React.ReactElement {
       blessing: {
         ...prev.blessing,
         toName: '',
-        text: pickCuratedBlessing(
+        text: pickOccasionBlessing(
+          prev.occasionId,
           prev.blessing.recipientType,
           prev.blessing.tone,
           '',
@@ -793,6 +889,7 @@ export function App(): React.ReactElement {
       <Snowfall
         stormTrigger={stormTrigger}
         atmosphere={atmosphere}
+        particleMode={occasionPack.particleMode}
         onShakeDetected={() => triggerSnowStorm()}
       />
       <MagicCursorTrail atmosphere={atmosphere} />
@@ -816,13 +913,51 @@ export function App(): React.ReactElement {
               返回贺卡
             </button>
           ) : (
-            <div className="flex items-center gap-1.5">
-              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-[#D1433E] to-[#A62925] text-[#FFF8EC] shadow-sm ring-1 ring-white/25">
+            <div className="relative flex items-center gap-1">
+              <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[#D1433E] to-[#A62925] text-[#FFF8EC] shadow-sm ring-1 ring-white/25">
                 <Gift className="h-3.5 w-3.5" />
               </div>
-              <span className={`font-serif-cn text-sm font-bold tracking-wide ${ui.headingClass}`}>
+              <span className={`font-serif-cn text-[13px] font-bold tracking-tight ${ui.headingClass}`}>
                 MerryBox
               </span>
+              {sealPhase === 'idle' && viewMode === 'studio' && (
+                <button
+                  type="button"
+                  onClick={() => setOccasionMenuOpen((prev) => !prev)}
+                  aria-expanded={occasionMenuOpen}
+                  aria-label="切换节日主题"
+                  className={`inline-flex cursor-pointer items-center gap-0.5 whitespace-nowrap rounded-full border px-1.5 py-0.5 text-[10px] font-semibold backdrop-blur-md transition active:scale-95 ${ui.glassPillInactive}`}
+                >
+                  <span>{occasionPack.shortName}</span>
+                  <ChevronDown className="h-2.5 w-2.5" />
+                </button>
+              )}
+
+              {occasionMenuOpen && (
+                <div
+                  className={`absolute left-0 top-9 z-50 w-36 rounded-2xl border p-1.5 shadow-2xl backdrop-blur-xl ${ui.drawerClass}`}
+                >
+                  {OCCASION_LIST.map((item) => {
+                    const active = item.id === state.occasionId;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => {
+                          userTouchedOccasionRef.current = true;
+                          applyOccasionPack(item.id);
+                        }}
+                        className={`flex w-full cursor-pointer items-center justify-between rounded-xl px-2.5 py-1.5 text-left text-xs font-medium transition ${
+                          active ? ui.chipActiveClass : `hover:bg-white/10 ${ui.subTextClass}`
+                        }`}
+                      >
+                        <span>{item.name}</span>
+                        {active && <Check className="h-3 w-3" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
 
@@ -973,6 +1108,7 @@ export function App(): React.ReactElement {
                   sealPhase={sealPhase}
                   toName={state.blessing.toName.trim() || 'TA'}
                   atmosphere={atmosphere}
+                  occasionId={state.occasionId}
                   artworkUrl={artworkUrl}
                   cssFilter={getFilterById(state.filterId).cssFilter}
                   canCopyLink={
@@ -1027,6 +1163,7 @@ export function App(): React.ReactElement {
                   <AssetEditorSheet
                     state={state}
                     atmosphere={atmosphere}
+                    occasionId={state.occasionId}
                     activeSection={visualSection}
                     onSectionChange={(sec) => {
                       setVisualSection(sec);

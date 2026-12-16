@@ -2,12 +2,14 @@ import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { Clock, Sparkles, Wind } from 'lucide-react';
 import { ATMOSPHERE_UI } from '../data/atmosphere';
-import type { AtmosphereId } from '../types/studio';
+import { getOccasionPack } from '../data/occasions';
+import type { AtmosphereId, OccasionId } from '../types/studio';
 import { primeMobileInteractiveMedia } from '../utils/mobileSensors';
 import { playScratchSparkleSound, playUnboxRevealSound } from '../utils/musicBox';
 
 interface FrostyWindowUnboxProps {
   atmosphere: AtmosphereId;
+  occasionId?: OccasionId;
   toName: string;
   fromName: string;
   isLocked?: boolean;
@@ -88,6 +90,7 @@ const WATER_BEADS = [
 
 export const FrostyWindowUnbox: React.FC<FrostyWindowUnboxProps> = ({
   atmosphere,
+  occasionId = 'christmas',
   toName,
   fromName,
   isLocked = false,
@@ -100,6 +103,7 @@ export const FrostyWindowUnbox: React.FC<FrostyWindowUnboxProps> = ({
 }) => {
   const ui = ATMOSPHERE_UI[atmosphere];
   const frost = FROST_PALETTE[atmosphere];
+  const pack = getOccasionPack(occasionId);
 
   const cleanTo = toName.trim() || '特别的你';
   const cleanFrom = fromName.trim();
@@ -397,10 +401,10 @@ export const FrostyWindowUnbox: React.FC<FrostyWindowUnboxProps> = ({
       >
         <div className="mt-4 text-center">
           <p className="text-[10.5px] font-semibold tracking-[0.28em] uppercase text-[#1A2B42]/70">
-            Merry Christmas · 2026
+            {pack.unboxTopStamp}
           </p>
           <h1 className="font-serif-cn mt-2 text-2xl font-bold tracking-wide text-[#132238] drop-shadow-[0_1px_10px_rgba(255,255,255,0.65)]">
-            {cleanFrom ? `来自 ${cleanFrom} 的冬日来信` : '你收到一封圣诞冬日来信'}
+            {cleanFrom ? `来自 ${cleanFrom} 的${pack.unboxLetterNoun}` : pack.unboxHeadingSelf}
           </h1>
           <p className="mt-1 text-sm font-medium text-[#1D324E]/80">致 {cleanTo}</p>
         </div>
@@ -440,7 +444,7 @@ export const FrostyWindowUnbox: React.FC<FrostyWindowUnboxProps> = ({
               </motion.div>
             </div>
             <p className="font-serif-cn rounded-full border border-white/55 bg-white/45 px-4 py-1.5 text-xs font-semibold tracking-wider text-[#17283F] shadow-sm backdrop-blur-md">
-              用指尖轻轻擦开窗上的雾
+              {pack.unboxWipeHint}
             </p>
           </div>
         )}
@@ -461,7 +465,7 @@ export const FrostyWindowUnbox: React.FC<FrostyWindowUnboxProps> = ({
             className="pointer-events-auto inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#17283F]/15 bg-white/55 px-4 py-2 text-[11px] font-medium text-[#17283F]/85 shadow-sm backdrop-blur-md transition hover:bg-white/80 active:scale-95"
           >
             <Wind className="h-3.5 w-3.5" />
-            <span>{startedWiping ? '轻点直接吹散窗雾' : '或轻点直接吹散窗雾'}</span>
+            <span>{startedWiping ? pack.unboxQuickClearStarted : pack.unboxQuickClear}</span>
           </button>
         </div>
       )}

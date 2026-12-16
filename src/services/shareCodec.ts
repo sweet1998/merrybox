@@ -9,6 +9,7 @@ import type {
   EnvelopeStyleId,
   FilterId,
   MusicTrackId,
+  OccasionId,
   StickerInstance,
   StudioState,
   TimeLockId,
@@ -18,6 +19,7 @@ import type {
 
 export interface SharedCardPayload {
   v: 1;
+  occasionId?: OccasionId;
   presetId: string;
   filterId: FilterId;
   cardTemplate: CardTemplateId;
@@ -41,8 +43,9 @@ const ENVELOPE_IDS: EnvelopeStyleId[] = [
   'burgundy-velvet',
 ];
 const WAX_SEAL_IDS: WaxSealId[] = ['heart', 'tree', 'star'];
-const MUSIC_TRACK_IDS: MusicTrackId[] = ['wish', 'jingle', 'silent', 'none'];
+const MUSIC_TRACK_IDS: MusicTrackId[] = ['wish', 'jingle', 'silent', 'none', 'newyear', 'birthday'];
 const TIME_LOCK_IDS: TimeLockId[] = ['none', 'eve', 'christmas'];
+const OCCASION_IDS: OccasionId[] = ['christmas', 'newyear', 'birthday'];
 const SHORT_PATH_RE = /^\/c\/([A-Za-z0-9_-]{4,16})\/?$/;
 const VALID_SHORT_ID_RE = /^[A-Za-z0-9_-]{4,16}$/;
 const VALID_TRACK_TOKEN_RE = /^[A-Za-z0-9_-]{6,24}$/;
@@ -89,6 +92,9 @@ function normalizeSharedPayload(raw: unknown): SharedCardPayload | null {
 
   return {
     v: 1,
+    occasionId: OCCASION_IDS.includes(parsed.occasionId as OccasionId)
+      ? (parsed.occasionId as OccasionId)
+      : 'christmas',
     presetId: parsed.presetId,
     filterId: FILTER_IDS.includes(parsed.filterId as FilterId) ? (parsed.filterId as FilterId) : 'original',
     cardTemplate: TEMPLATE_IDS.includes(parsed.cardTemplate as CardTemplateId)
@@ -149,6 +155,7 @@ export function canEncodeShareLink(state: StudioState): boolean {
 export function studioStateToSharedPayload(state: StudioState): SharedCardPayload {
   return {
     v: 1,
+    occasionId: state.occasionId,
     presetId: state.presetId,
     filterId: state.filterId,
     cardTemplate: state.cardTemplate,
@@ -193,6 +200,7 @@ function encodeCompactPayload(payload: SharedCardPayload): string {
   const waxIdx = Math.max(0, WAX_SEAL_IDS.indexOf(payload.waxSeal));
   const musicIdx = Math.max(0, MUSIC_TRACK_IDS.indexOf(payload.musicTrack));
   const timeLockIdx = Math.max(0, TIME_LOCK_IDS.indexOf(payload.timeLock));
+  const occasionIdx = Math.max(0, OCCASION_IDS.indexOf(payload.occasionId ?? 'christmas'));
 
   const stickersPacked = payload.stickers.map((s) => {
     const stIdx = STICKER_PRESETS.findIndex((p) => p.id === s.presetId);
@@ -219,6 +227,7 @@ function encodeCompactPayload(payload: SharedCardPayload): string {
     musicIdx,
     timeLockIdx,
     stickersPacked,
+    occasionIdx,
   ];
 
   // Trim trailing default slots (index 5..11) to keep static ?c= links ultra-short
@@ -279,6 +288,7 @@ function decodeCompactPayload(raw: string): SharedCardPayload | null {
     const musicIdx = typeof tuple[9] === 'number' ? tuple[9] : 0;
     const timeLockIdx = typeof tuple[10] === 'number' ? tuple[10] : 0;
     const rawStickers = Array.isArray(tuple[11]) ? tuple[11] : [];
+    const occasionIdx = typeof tuple[12] === 'number' ? tuple[12] : 0;
 
     const defaultEnv = defaultEnvelopeForAtmosphere(resolveAtmosphere('preset', presetId));
     const envelopeStyle =
@@ -305,6 +315,7 @@ function decodeCompactPayload(raw: string): SharedCardPayload | null {
 
     return {
       v: 1,
+      occasionId: OCCASION_IDS[occasionIdx] ?? 'christmas',
       presetId,
       filterId: FILTER_IDS[filterIdx] ?? 'original',
       cardTemplate: TEMPLATE_IDS[templateIdx] ?? 'foil',

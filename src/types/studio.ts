@@ -1,3 +1,7 @@
+export type OccasionId = 'christmas' | 'newyear' | 'birthday';
+
+export type ParticleMode = 'snow' | 'spark' | 'confetti';
+
 export type StudioTab = 'card' | 'redpacket' | 'avatar' | 'merch';
 
 export type AtmosphereId = 'aurora' | 'cafe' | 'market' | 'velvet';
@@ -20,7 +24,7 @@ export type EnvelopeStyleId = 'ice-aurora' | 'ivory-crimson' | 'pine-gold' | 'bu
 
 export type WaxSealId = 'tree' | 'star' | 'heart';
 
-export type MusicTrackId = 'wish' | 'jingle' | 'silent' | 'none';
+export type MusicTrackId = 'wish' | 'jingle' | 'silent' | 'newyear' | 'birthday' | 'none';
 
 export type TimeLockId = 'none' | 'eve' | 'christmas';
 
@@ -78,6 +82,7 @@ export interface BlessingState {
 }
 
 export interface StudioState {
+  occasionId: OccasionId;
   artworkSource: 'preset' | 'upload';
   presetId: string;
   uploadedDataUrl: string | null;

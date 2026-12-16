@@ -4,6 +4,21 @@
 
 ---
 
+## 方式三：自有 Linux 服务器一行命令永久部署（已适配 CentOS 7.9）
+
+项目内已提供零额外依赖的生产服务 [server.mjs](server.mjs) 与兼容 CentOS 7.9（glibc 2.17）的一键部署脚本 [deploy-centos7.sh](deploy-centos7.sh)：
+
+1. 在云控制台安全组放行入站 **TCP 80** 端口。
+2. 登录服务器后执行：
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/sweet1998/merrybox/main/deploy-centos7.sh | bash
+```
+
+脚本会自动安装兼容 Node 20、拉取仓库、构建 `dist/`、注册 `merrybox` 系统服务（开机自启 + 异常自动重启），并开启 `/api/cards` 磁盘持久化（`.merrybox-cards.json`）。
+
+---
+
 ## 方式一：10 秒内直接用微信真机预览（本地穿透）
 
 本机已安装 `cloudflared`，无需注册账号，一条命令即可生成公网 HTTPS 地址发到微信里体验完整三幕剧拆信流程：

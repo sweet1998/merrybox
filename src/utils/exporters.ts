@@ -955,7 +955,7 @@ export async function exportSharePoster(
 
   const shortDisplay = shareUrl.replace(/^https?:\/\//, '');
   const isPrivateOrLocal =
-    /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|[^/]+\.local)(:|\/|$)/i.test(
+    /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\d{1,3}(\.\d{1,3}){3}|[^/]+\.local)(:|\/|$)/i.test(
       shortDisplay
     );
   const footerLabel = isPrivateOrLocal

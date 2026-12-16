@@ -1,0 +1,109 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+REPO_URL="${REPO_URL:-https://github.com/sweet1998/merrybox.git}"
+APP_DIR="${APP_DIR:-/opt/merrybox}"
+NODE_VERSION="v20.18.1"
+NODE_TARBALL="node-${NODE_VERSION}-linux-x64-glibc-217.tar.xz"
+NODE_URL="https://unofficial-builds.nodejs.org/download/release/${NODE_VERSION}/${NODE_TARBALL}"
+
+echo ">>> [1/6] Checking system tools (git, curl, tar, xz)..."
+if command -v yum >/dev/null 2>&1; then
+  yum install -y -q git curl tar xz >/dev/null 2>&1 || yum install -y git curl tar xz
+elif command -v apt-get >/dev/null 2>&1; then
+  apt-get update -qq && apt-get install -y -qq git curl tar xz-utils
+fi
+
+echo ">>> [2/6] Checking Node.js (>= 18, CentOS 7.9 glibc 2.17 compatible)..."
+NEED_NODE=1
+if command -v node >/dev/null 2>&1; then
+  NODE_MAJOR="$(node -v | sed -E 's/^v([0-9]+).*/\1/')"
+  if [ "${NODE_MAJOR:-0}" -ge 18 ]; then
+    NEED_NODE=0
+    echo "Found $(node -v) at $(command -v node)"
+  fi
+fi
+
+if [ "$NEED_NODE" -eq 1 ]; then
+  echo "Installing Node ${NODE_VERSION} (glibc-2.17 build)..."
+  TMP_DIR="$(mktemp -d)"
+  curl -fsSL "$NODE_URL" -o "${TMP_DIR}/${NODE_TARBALL}"
+  rm -rf /usr/local/node20
+  mkdir -p /usr/local/node20
+  tar -xJf "${TMP_DIR}/${NODE_TARBALL}" -C /usr/local/node20 --strip-components=1
+  ln -sf /usr/local/node20/bin/node /usr/local/bin/node
+  ln -sf /usr/local/node20/bin/npm /usr/local/bin/npm
+  ln -sf /usr/local/node20/bin/npx /usr/local/bin/npx
+  rm -rf "$TMP_DIR"
+  echo "Installed $(node -v)"
+fi
+
+NODE_BIN="$(command -v node)"
+echo "Using Node binary: ${NODE_BIN} ($(${NODE_BIN} -v))"
+
+echo ">>> [3/6] Syncing repository into ${APP_DIR}..."
+if [ -d "${APP_DIR}/.git" ]; then
+  cd "$APP_DIR"
+  git fetch origin main
+  git reset --hard origin/main
+else
+  rm -rf "$APP_DIR"
+  git clone --branch main "$REPO_URL" "$APP_DIR"
+  cd "$APP_DIR"
+fi
+
+echo ">>> [4/6] Installing dependencies and building production bundle..."
+npm ci
+npm run build
+
+echo ">>> [5/6] Detecting available web port & configuring systemd..."
+PORT=80
+EXISTING_80="$(ss -tlnp 2>/dev/null | grep -E ':80\b' || netstat -tlnp 2>/dev/null | grep -E ':80\b' || true)"
+if [ -n "$EXISTING_80" ] && ! systemctl is-active --quiet merrybox; then
+  PORT=3080
+  echo "Port 80 is occupied by another service; running MerryBox on PORT=${PORT}."
+fi
+
+cat > /etc/systemd/system/merrybox.service <<EOF
+[Unit]
+Description=MerryBox Christmas Studio Server
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=${APP_DIR}
+Environment=NODE_ENV=production
+Environment=HOST=0.0.0.0
+Environment=PORT=${PORT}
+ExecStart=${NODE_BIN} ${APP_DIR}/server.mjs
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+systemctl daemon-reload
+systemctl enable merrybox >/dev/null 2>&1 || true
+systemctl restart merrybox
+
+if command -v firewall-cmd >/dev/null 2>&1 && systemctl is-active --quiet firewalld; then
+  firewall-cmd --permanent --add-port="${PORT}/tcp" >/dev/null 2>&1 || true
+  firewall-cmd --reload >/dev/null 2>&1 || true
+fi
+
+echo ">>> [6/6] Verifying live health..."
+sleep 2
+curl -fsS "http://127.0.0.1:${PORT}/api/cards?health=1"
+echo ""
+PUBLIC_IP="$(curl -fsS --max-time 3 https://api.ipify.org 2>/dev/null || echo '38.226.195.145')"
+
+echo "============================================================"
+if [ "$PORT" -eq 80 ]; then
+  echo "MerryBox deployed! Visit: http://${PUBLIC_IP}"
+else
+  echo "MerryBox running on port ${PORT}: http://${PUBLIC_IP}:${PORT}"
+  echo "To serve via Nginx on port 80, add this location block to your Nginx server{}:"
+  echo "  location / { proxy_pass http://127.0.0.1:${PORT}; proxy_set_header Host \$host; }"
+fi
+echo "============================================================"

@@ -1,17 +1,36 @@
 #!/usr/bin/env bash
 set -euo pipefail
+export PATH="/usr/local/bin:$PATH"
 
 REPO_URL="${REPO_URL:-https://github.com/sweet1998/merrybox.git}"
+TARBALL_URL="${TARBALL_URL:-https://github.com/sweet1998/merrybox/archive/refs/heads/main.tar.gz}"
 APP_DIR="${APP_DIR:-/opt/merrybox}"
 NODE_VERSION="v20.18.1"
 NODE_TARBALL="node-${NODE_VERSION}-linux-x64-glibc-217.tar.xz"
 NODE_URL="https://unofficial-builds.nodejs.org/download/release/${NODE_VERSION}/${NODE_TARBALL}"
 
 echo ">>> [1/6] Checking system tools (git, curl, tar, xz)..."
-if command -v yum >/dev/null 2>&1; then
-  yum install -y -q git curl tar xz >/dev/null 2>&1 || yum install -y git curl tar xz
-elif command -v apt-get >/dev/null 2>&1; then
-  apt-get update -qq && apt-get install -y -qq git curl tar xz-utils
+MISSING_PKGS=()
+for cmd in curl tar xz git; do
+  if ! command -v "$cmd" >/dev/null 2>&1; then
+    if [ "$cmd" = "xz" ] && command -v apt-get >/dev/null 2>&1; then
+      MISSING_PKGS+=("xz-utils")
+    else
+      MISSING_PKGS+=("$cmd")
+    fi
+  fi
+done
+
+if [ "${#MISSING_PKGS[@]}" -gt 0 ]; then
+  if command -v yum >/dev/null 2>&1; then
+    if command -v curl >/dev/null 2>&1 && command -v tar >/dev/null 2>&1 && command -v xz >/dev/null 2>&1; then
+      yum install -y -q "${MISSING_PKGS[@]}" >/dev/null 2>&1 || yum install -y "${MISSING_PKGS[@]}" || true
+    else
+      yum install -y -q "${MISSING_PKGS[@]}" >/dev/null 2>&1 || yum install -y "${MISSING_PKGS[@]}"
+    fi
+  elif command -v apt-get >/dev/null 2>&1; then
+    apt-get update -qq && apt-get install -y -qq "${MISSING_PKGS[@]}"
+  fi
 fi
 
 echo ">>> [2/6] Checking Node.js (>= 18, CentOS 7.9 glibc 2.17 compatible)..."
@@ -42,18 +61,41 @@ NODE_BIN="$(command -v node)"
 echo "Using Node binary: ${NODE_BIN} ($(${NODE_BIN} -v))"
 
 echo ">>> [3/6] Syncing repository into ${APP_DIR}..."
-if [ -d "${APP_DIR}/.git" ]; then
-  cd "$APP_DIR"
-  git fetch origin main
-  git reset --hard origin/main
+if command -v git >/dev/null 2>&1; then
+  if [ -d "${APP_DIR}/.git" ]; then
+    cd "$APP_DIR"
+    git fetch origin main
+    git reset --hard origin/main
+  else
+    rm -rf "$APP_DIR"
+    git clone --branch main "$REPO_URL" "$APP_DIR"
+    cd "$APP_DIR"
+  fi
 else
+  echo "git not found; downloading source tarball..."
+  TMP_SRC="$(mktemp -d)"
+  curl -fsSL "$TARBALL_URL" -o "${TMP_SRC}/merrybox.tar.gz"
+  CARDS_BACKUP=""
+  if [ -f "${APP_DIR}/.merrybox-cards.json" ]; then
+    CARDS_BACKUP="${TMP_SRC}/cards-backup.json"
+    cp "${APP_DIR}/.merrybox-cards.json" "$CARDS_BACKUP"
+  fi
   rm -rf "$APP_DIR"
-  git clone --branch main "$REPO_URL" "$APP_DIR"
+  mkdir -p "$APP_DIR"
+  tar -xzf "${TMP_SRC}/merrybox.tar.gz" -C "$APP_DIR" --strip-components=1
+  if [ -n "$CARDS_BACKUP" ]; then
+    mv "$CARDS_BACKUP" "${APP_DIR}/.merrybox-cards.json"
+  fi
+  rm -rf "$TMP_SRC"
   cd "$APP_DIR"
 fi
 
 echo ">>> [4/6] Installing dependencies and building production bundle..."
-npm ci
+if [ -f package-lock.json ]; then
+  npm ci
+else
+  npm install
+fi
 npm run build
 
 echo ">>> [5/6] Detecting available web port & configuring systemd..."

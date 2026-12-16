@@ -1,5 +1,6 @@
 import React from 'react';
 import { ATMOSPHERE_UI } from '../../data/atmosphere';
+import { getMerchCatalogItem, type PhysicalMerchItemId } from '../../data/merchCatalog';
 import type { AtmosphereId, MerchTypeId, StudioState } from '../../types/studio';
 import { InteractiveCanvas } from '../InteractiveCanvas';
 
@@ -8,6 +9,7 @@ interface MerchMockupPreviewProps {
   artworkUrl: string;
   atmosphere: AtmosphereId;
   onSelectMerch: (type: MerchTypeId) => void;
+  onOrderMerch?: (itemId: PhysicalMerchItemId) => void;
 }
 
 const MERCH_TABS: Array<{ id: MerchTypeId; label: string }> = [
@@ -71,13 +73,16 @@ export const MerchMockupPreview: React.FC<MerchMockupPreviewProps> = ({
   artworkUrl,
   atmosphere,
   onSelectMerch,
+  onOrderMerch,
 }) => {
   const ui = ATMOSPHERE_UI[atmosphere];
-  const renderStudioMockupCard = (spec: MockupSlotSpec, compact: boolean) => (
-    <div
-      key={spec.id}
-      className="cotton-paper overflow-hidden rounded-2xl border border-[#DFD2BA] p-2 text-[#1E2421] shadow-lg"
-    >
+  const renderStudioMockupCard = (spec: MockupSlotSpec, compact: boolean) => {
+    const catalog = getMerchCatalogItem(spec.id);
+    return (
+      <div
+        key={spec.id}
+        className="cotton-paper overflow-hidden rounded-2xl border border-[#DFD2BA] p-2 text-[#1E2421] shadow-lg"
+      >
       <div className="relative aspect-square w-full overflow-hidden rounded-xl bg-[#EAE2D3]">
         <img
           src={spec.bgUrl}
@@ -114,15 +119,32 @@ export const MerchMockupPreview: React.FC<MerchMockupPreviewProps> = ({
         </div>
       </div>
       <div className={`px-1 ${compact ? 'pt-1.5 pb-0.5' : 'pt-2.5 pb-1'}`}>
-        <div className={`font-serif-cn font-bold text-[#1E2421] ${compact ? 'text-[11.5px]' : 'text-sm'}`}>
-          {spec.title}
+        <div className="flex items-baseline justify-between gap-1">
+          <div className={`font-serif-cn truncate font-bold text-[#1E2421] ${compact ? 'text-[11.5px]' : 'text-sm'}`}>
+            {spec.title}
+          </div>
+          <span className={`shrink-0 font-bold text-[#A8242C] ${compact ? 'text-[11px]' : 'text-xs'}`}>
+            {catalog.price}
+          </span>
         </div>
-        <div className="text-[9.5px] font-semibold tracking-wider text-[#A8242C]">
-          {spec.tag}
+        <div className="mt-0.5 flex items-center justify-between gap-1">
+          <div className="truncate text-[9.5px] font-semibold tracking-wider text-[#8C6A36]">
+            {spec.tag}
+          </div>
+          {onOrderMerch && (
+            <button
+              type="button"
+              onClick={() => onOrderMerch(spec.id)}
+              className="shrink-0 cursor-pointer rounded-full bg-[#A8242C] px-2 py-0.5 text-[10px] font-semibold text-[#FFFDF9] shadow-sm transition hover:brightness-110 active:scale-95"
+            >
+              定制实物
+            </button>
+          )}
         </div>
       </div>
     </div>
-  );
+    );
+  };
 
   return (
     <div className="space-y-3">
@@ -154,7 +176,7 @@ export const MerchMockupPreview: React.FC<MerchMockupPreviewProps> = ({
       )}
 
       <p className={`text-center text-[11px] ${ui.mutedTextClass}`}>
-        实拍级棚拍材质合成，点击下方按钮生成四宫格套装海报
+        实拍级棚拍效果预览 · 支持 1 件起订印成实物，也可存图分享
       </p>
     </div>
   );

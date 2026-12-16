@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
-import { ArrowLeft, Download, Sparkles, Volume2, VolumeX } from 'lucide-react';
+import { ArrowLeft, Check, Download, Gift, Sparkles, Volume2, VolumeX } from 'lucide-react';
 import { getArtworkById } from '../data/artworks';
 import {
   ATMOSPHERE_UI,
@@ -8,7 +8,7 @@ import {
   syncDocumentAtmosphereColor,
 } from '../data/atmosphere';
 import type { SharedCardPayload } from '../services/shareCodec';
-import { reportCardOpened, submitVoucherReceipt } from '../services/shareCodec';
+import { createShortCardShareUrl, reportCardOpened, submitVoucherReceipt } from '../services/shareCodec';
 import type { AtmosphereId, CardReceipt, StudioState, TimeLockId } from '../types/studio';
 import {
   exportAvatar,
@@ -18,6 +18,7 @@ import {
 } from '../utils/exporters';
 import { primeMobileInteractiveMedia } from '../utils/mobileSensors';
 import { playPageTurnSound, startMusicBox, stopMusicBox, unlockMobileAudio } from '../utils/musicBox';
+import { CustomOrderModal } from './CustomOrderModal';
 import { FoldableHolidayCard } from './FoldableHolidayCard';
 import { FrostyWindowUnbox } from './FrostyWindowUnbox';
 import { GiftBoxMerchStrip, type GiftBoxMerchItem } from './GiftBoxMerchStrip';
@@ -79,9 +80,18 @@ export const UnboxCardView: React.FC<UnboxCardViewProps> = ({
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [bypassLock, setBypassLock] = useState(false);
   const [stormTrigger, setStormTrigger] = useState<SnowStormTrigger | null>(null);
+  const [orderModalOpen, setOrderModalOpen] = useState(false);
+  const [unboxToast, setUnboxToast] = useState<string | null>(null);
   const dismissTimerRef = useRef<number | null>(null);
   const autoOpenTimerRef = useRef<number | null>(null);
   const openedReportedRef = useRef(false);
+
+  const showUnboxToast = (msg: string) => {
+    setUnboxToast(msg);
+    window.setTimeout(() => {
+      setUnboxToast((curr) => (curr === msg ? null : curr));
+    }, 3000);
+  };
 
   useEffect(() => {
     setReceipt(initialReceipt);
@@ -396,10 +406,57 @@ export const UnboxCardView: React.FC<UnboxCardViewProps> = ({
                   void handleExportMerch(item);
                 }}
               />
+
+              <div
+                className={`mx-auto flex w-full max-w-[388px] items-center justify-between gap-3 rounded-2xl border px-3.5 py-2.5 backdrop-blur-xl ${ui.surfaceCardClass}`}
+              >
+                <div className="min-w-0">
+                  <p className={`font-serif-cn truncate text-xs font-semibold ${ui.headingClass}`}>
+                    把这份专属回忆印成实物留念
+                  </p>
+                  <p className={`mt-0.5 truncate text-[10.5px] ${ui.mutedTextClass}`}>
+                    棉卡明信片 ¥19.9 · 亚克力挂件 ¥24.9 · 马克杯 ¥39.9
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setOrderModalOpen(true)}
+                  className={`inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full px-3.5 py-1.5 text-[11px] font-semibold transition hover:brightness-110 active:scale-95 ${ui.ctaButtonClass}`}
+                >
+                  <Gift className="h-3 w-3" />
+                  <span>去定制</span>
+                </button>
+              </div>
             </motion.div>
           )}
         </div>
       </main>
+
+      <CustomOrderModal
+        open={orderModalOpen}
+        atmosphere={resolvedAtmo}
+        artworkUrl={artworkUrl}
+        filterId={payload.filterId}
+        initialItemId="postcard"
+        existingCardId={cardId}
+        ensureCardId={
+          !cardId
+            ? async () => {
+                const res = await createShortCardShareUrl(buildMockStudioState());
+                return res.ok && res.mode === 'short' ? { id: res.id, shareUrl: res.url } : null;
+              }
+            : undefined
+        }
+        onToast={showUnboxToast}
+        onClose={() => setOrderModalOpen(false)}
+      />
+
+      {unboxToast && (
+        <div className="fixed left-1/2 top-14 z-50 flex max-w-[360px] -translate-x-1/2 items-center gap-2 rounded-full border border-[#D4AF6A]/50 bg-[#14202E]/95 px-4 py-2 text-xs text-[#F2F8FF] shadow-2xl">
+          <Check className="h-3.5 w-3.5 shrink-0 text-[#9CE6FF]" />
+          <span>{unboxToast}</span>
+        </div>
+      )}
 
       {/* Interactive Frosted Winter Window Veil Directly Above the Real Card */}
       {!frostDismissed && (

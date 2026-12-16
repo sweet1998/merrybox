@@ -9,6 +9,7 @@ const ROOT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const DIST_DIR = path.resolve(ROOT_DIR, 'dist');
 const INDEX_PATH = path.join(DIST_DIR, 'index.html');
 const STORE_PATH = path.resolve(ROOT_DIR, '.merrybox-cards.json');
+const ORDERS_PATH = path.resolve(ROOT_DIR, '.merrybox-orders.json');
 
 const HOST = process.env.HOST || '0.0.0.0';
 const PORT = Number(process.env.PORT || 3000);
@@ -19,6 +20,8 @@ const VALID_ID_RE = /^[A-Za-z0-9_-]{4,16}$/;
 const MAX_CARDS_BODY_BYTES = 650_000;
 const MAX_BLESSING_BODY_BYTES = 64_000;
 const MAX_LOCAL_ENTRIES = 2000;
+const MAX_LOCAL_ORDERS = 1000;
+const VALID_MERCH_ITEMS = new Set(['postcard', 'keychain', 'mug', 'tote']);
 const KV_TTL_SECONDS = 90 * 24 * 60 * 60;
 
 const RECIPIENT_LABELS = {
@@ -116,6 +119,36 @@ async function persistLocalStore() {
   const tmpPath = `${STORE_PATH}.tmp`;
   await fsp.writeFile(tmpPath, serialized, 'utf8');
   await fsp.rename(tmpPath, STORE_PATH);
+}
+
+const localOrders = [];
+let ordersLoaded = false;
+
+async function ensureOrdersLoaded() {
+  if (ordersLoaded) return;
+  ordersLoaded = true;
+  try {
+    const raw = await fsp.readFile(ORDERS_PATH, 'utf8');
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) {
+      for (const item of parsed.slice(-MAX_LOCAL_ORDERS)) {
+        if (item && typeof item === 'object') {
+          localOrders.push(item);
+        }
+      }
+    }
+  } catch {
+    // Orders file does not exist yet
+  }
+}
+
+async function persistOrders() {
+  if (localOrders.length > MAX_LOCAL_ORDERS) {
+    localOrders.splice(0, localOrders.length - MAX_LOCAL_ORDERS);
+  }
+  const tmpPath = `${ORDERS_PATH}.tmp`;
+  await fsp.writeFile(tmpPath, JSON.stringify(localOrders), 'utf8');
+  await fsp.rename(tmpPath, ORDERS_PATH);
 }
 
 function generateRandomToken(len) {
@@ -543,6 +576,59 @@ async function handleBlessingApi(req, res) {
   }
 }
 
+function handleConfigApi(req, res) {
+  if (req.method !== 'GET') {
+    sendJson(res, 405, { error: 'Method Not Allowed' });
+    return;
+  }
+  sendJson(res, 200, {
+    merch: {
+      wechatId: (RUNTIME_ENV.MERCH_WECHAT_ID || '').trim(),
+      qrUrl: (RUNTIME_ENV.MERCH_QR_URL || '').trim(),
+      serviceName: (RUNTIME_ENV.MERCH_SERVICE_NAME || 'MerryBox 专属定制管家').trim(),
+      deliveryNote: (RUNTIME_ENV.MERCH_DELIVERY_NOTE || '支持 1 件起订 · 48 小时印制发货').trim(),
+    },
+  });
+}
+
+async function handleMerchInquiryApi(req, res) {
+  if (req.method !== 'POST') {
+    sendJson(res, 405, { error: 'Method Not Allowed' });
+    return;
+  }
+  const bodyRes = await readJsonBody(req, 8_192);
+  if (!bodyRes.ok) {
+    sendJson(res, bodyRes.status, { error: bodyRes.error });
+    return;
+  }
+  const raw = bodyRes.data && typeof bodyRes.data === 'object' ? bodyRes.data : {};
+  const itemId = typeof raw.itemId === 'string' ? raw.itemId.trim() : '';
+  if (!VALID_MERCH_ITEMS.has(itemId)) {
+    sendJson(res, 400, { error: 'Invalid merch item' });
+    return;
+  }
+  const rawCardId = typeof raw.cardId === 'string' ? raw.cardId.trim() : '';
+  const cardId = rawCardId && VALID_ID_RE.test(rawCardId) ? rawCardId : null;
+  const code = cardId ? `MB-${cardId}` : 'MB-LOCAL';
+  const entry = {
+    code,
+    cardId,
+    itemId,
+    itemTitle: typeof raw.itemTitle === 'string' ? raw.itemTitle.trim().slice(0, 48) : itemId,
+    priceLabel: typeof raw.priceLabel === 'string' ? raw.priceLabel.trim().slice(0, 24) : '',
+    createdAt: Date.now(),
+  };
+
+  await ensureOrdersLoaded();
+  localOrders.push(entry);
+  try {
+    await persistOrders();
+  } catch {
+    // Non-fatal if disk write fails
+  }
+  sendJson(res, 201, { ok: true, code });
+}
+
 function getCacheControl(pathname) {
   if (pathname.startsWith('/assets/')) return 'public, max-age=31536000, immutable';
   if (
@@ -590,6 +676,14 @@ const server = http.createServer(async (req, res) => {
     }
     if (pathname === '/api/blessing') {
       await handleBlessingApi(req, res);
+      return;
+    }
+    if (pathname === '/api/config') {
+      handleConfigApi(req, res);
+      return;
+    }
+    if (pathname === '/api/merch-inquiry') {
+      await handleMerchInquiryApi(req, res);
       return;
     }
 

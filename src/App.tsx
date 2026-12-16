@@ -16,13 +16,9 @@ import {
 } from 'lucide-react';
 import { ARTWORK_PRESETS, getArtworkById } from './data/artworks';
 import { getFilterById } from './data/filters';
-import {
-  ATMOSPHERE_UI,
-  defaultEnvelopeForAtmosphere,
-  resolveAtmosphere,
-  syncDocumentAtmosphereColor,
-} from './data/atmosphere';
+import { ATMOSPHERE_UI, defaultEnvelopeForAtmosphere, resolveAtmosphere, syncDocumentAtmosphereColor } from './data/atmosphere';
 import { pickCuratedBlessing } from './data/blessings';
+import type { PhysicalMerchItemId } from './data/merchCatalog';
 import { AssetEditorSheet, type AssetEditorSection } from './components/AssetEditorSheet';
 import { MagicCursorTrail } from './components/MagicCursorTrail';
 import { GreetingCardPreview } from './components/previews/GreetingCardPreview';
@@ -69,6 +65,7 @@ import {
 import { primeMobileInteractiveMedia } from './utils/mobileSensors';
 import { stopMusicBox, unlockMobileAudio } from './utils/musicBox';
 
+import { CustomOrderModal } from './components/CustomOrderModal';
 import { SealEnvelopeModal } from './components/SealEnvelopeModal';
 import { SentCardsModal } from './components/SentCardsModal';
 
@@ -155,6 +152,11 @@ export function App(): React.ReactElement {
   );
   const [sentCards, setSentCards] = useState<SentCardRecord[]>(() => loadSentCards());
   const [sentModalOpen, setSentModalOpen] = useState(false);
+  const [customOrderOpen, setCustomOrderOpen] = useState(false);
+  const [customOrderItem, setCustomOrderItem] = useState<PhysicalMerchItemId>('postcard');
+  const orderCardCacheRef = useRef<{ fingerprint: string; id: string; shareUrl: string } | null>(
+    null
+  );
   const [viewMode, setViewMode] = useState<'studio' | 'bundle'>('studio');
   const [bundleTab, setBundleTab] = useState<MerchBundleTab>('redpacket');
   const [isBookOpen, setIsBookOpen] = useState(false);
@@ -741,6 +743,36 @@ export function App(): React.ReactElement {
     setIsEditingLetter(true);
   };
 
+  const openCustomOrder = (itemId: PhysicalMerchItemId) => {
+    setCustomOrderItem(itemId);
+    setCustomOrderOpen(true);
+  };
+
+  const ensureStudioOrderCardId = async (): Promise<{ id: string; shareUrl: string } | null> => {
+    const fingerprint = JSON.stringify({
+      artworkSource: state.artworkSource,
+      presetId: state.presetId,
+      uploadedDataUrl: state.uploadedDataUrl?.slice(0, 128) ?? null,
+      uploadedLen: state.uploadedDataUrl?.length ?? 0,
+      filterId: state.filterId,
+      stickers: state.stickers,
+      blessing: state.blessing,
+    });
+    if (orderCardCacheRef.current?.fingerprint === fingerprint) {
+      return {
+        id: orderCardCacheRef.current.id,
+        shareUrl: orderCardCacheRef.current.shareUrl,
+      };
+    }
+    const res = await createShortCardShareUrl(state);
+    if (res.ok && res.mode === 'short') {
+      recordPreparedShare(res);
+      orderCardCacheRef.current = { fingerprint, id: res.id, shareUrl: res.url };
+      return { id: res.id, shareUrl: res.url };
+    }
+    return null;
+  };
+
   const bundleExportLabel =
     bundleTab === 'redpacket'
       ? '保存节日分享海报'
@@ -1251,20 +1283,45 @@ export function App(): React.ReactElement {
                     onSelectMerch={(merchType: MerchTypeId) =>
                       setState((prev) => ({ ...prev, merchType }))
                     }
+                    onOrderMerch={(itemId) => openCustomOrder(itemId)}
                   />
                 )}
               </Suspense>
             </section>
 
-            <button
-              type="button"
-              disabled={exporting}
-              onClick={() => void handleExport(bundleTab)}
-              className={`flex w-full items-center justify-center gap-2 rounded-2xl px-4 py-3 text-sm font-semibold transition hover:brightness-110 active:scale-[0.98] disabled:opacity-60 ${ui.ctaButtonClass}`}
-            >
-              <Download className="h-4 w-4" />
-              {exporting ? '正在合成高清图…' : bundleExportLabel}
-            </button>
+            {bundleTab === 'merch' ? (
+              <div className="space-y-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    openCustomOrder(state.merchType === 'all' ? 'postcard' : state.merchType)
+                  }
+                  className={`flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl px-4 py-3 text-sm font-semibold transition hover:brightness-110 active:scale-[0.98] ${ui.ctaButtonClass}`}
+                >
+                  <Gift className="h-4 w-4" />
+                  <span>把这张图印成实物 · ¥19.9 起</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={exporting}
+                  onClick={() => void handleExport('merch')}
+                  className={`flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border px-4 py-2.5 text-xs font-medium transition active:scale-[0.98] disabled:opacity-60 ${ui.glassPillInactive}`}
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  <span>{exporting ? '正在合成高清图…' : '保存实拍周边预览图'}</span>
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                disabled={exporting}
+                onClick={() => void handleExport(bundleTab)}
+                className={`flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl px-4 py-3 text-sm font-semibold transition hover:brightness-110 active:scale-[0.98] disabled:opacity-60 ${ui.ctaButtonClass}`}
+              >
+                <Download className="h-4 w-4" />
+                {exporting ? '正在合成高清图…' : bundleExportLabel}
+              </button>
+            )}
           </main>
         )}
       </div>
@@ -1311,6 +1368,17 @@ export function App(): React.ReactElement {
           }
         }}
         onClose={() => setSentModalOpen(false)}
+      />
+
+      <CustomOrderModal
+        open={customOrderOpen}
+        atmosphere={atmosphere}
+        artworkUrl={artworkUrl}
+        filterId={state.filterId}
+        initialItemId={customOrderItem}
+        ensureCardId={ensureStudioOrderCardId}
+        onToast={showToast}
+        onClose={() => setCustomOrderOpen(false)}
       />
     </div>
   );

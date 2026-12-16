@@ -5,6 +5,7 @@ dist/
 
 # Local runtime data & env secrets
 .merrybox-cards.json
+.merrybox-orders.json
 .env
 .env.local
 .env.*.local

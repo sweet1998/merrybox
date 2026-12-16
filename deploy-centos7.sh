@@ -116,7 +116,7 @@ fi
 echo ">>> [5/6] Detecting available web port & configuring systemd..."
 PORT=80
 EXISTING_80="$(ss -tlnp 2>/dev/null | grep -E ':80\b' || netstat -tlnp 2>/dev/null | grep -E ':80\b' || true)"
-if [ -n "$EXISTING_80" ] && ! systemctl is-active --quiet merrybox; then
+if [ -n "$EXISTING_80" ] && ! echo "$EXISTING_80" | grep -Eq 'node'; then
   PORT=3080
   echo "Port 80 is occupied by another service; running MerryBox on PORT=${PORT}."
 fi

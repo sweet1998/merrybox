@@ -17,6 +17,7 @@ import { ARTWORK_PRESETS } from '../data/artworks';
 import { ATMOSPHERE_UI } from '../data/atmosphere';
 import { FILTER_PRESETS } from '../data/filters';
 import { STICKER_PRESETS } from '../data/stickers';
+import { compressUploadedImage } from '../services/shareCodec';
 import type {
   AtmosphereId,
   FilterId,
@@ -92,9 +93,10 @@ export const AssetEditorSheet: React.FC<AssetEditorSheetProps> = ({
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = () => {
+    reader.onload = async () => {
       if (typeof reader.result === 'string') {
-        onUploadPhoto(reader.result);
+        const compressed = await compressUploadedImage(reader.result);
+        onUploadPhoto(compressed);
       }
     };
     reader.readAsDataURL(file);

@@ -118,13 +118,55 @@ async function persistLocalStore() {
   await fsp.rename(tmpPath, STORE_PATH);
 }
 
-function generateShortId() {
-  const bytes = crypto.randomBytes(SHORT_ID_LEN);
+function generateRandomToken(len) {
+  const bytes = crypto.randomBytes(len);
   let out = '';
-  for (let i = 0; i < SHORT_ID_LEN; i += 1) {
+  for (let i = 0; i < len; i += 1) {
     out += ID_ALPHABET[bytes[i] % ID_ALPHABET.length];
   }
   return out;
+}
+
+function generateShortId() {
+  return generateRandomToken(SHORT_ID_LEN);
+}
+
+function generateOwnerToken() {
+  return generateRandomToken(10);
+}
+
+function createInitialReceipt() {
+  return {
+    openedAt: null,
+    openCount: 0,
+    voucherClaimedAt: null,
+    reaction: '',
+    replyNote: '',
+  };
+}
+
+function normalizeReceipt(raw) {
+  if (!raw || typeof raw !== 'object') return createInitialReceipt();
+  return {
+    openedAt: typeof raw.openedAt === 'number' && Number.isFinite(raw.openedAt) ? raw.openedAt : null,
+    openCount: typeof raw.openCount === 'number' && Number.isFinite(raw.openCount) ? raw.openCount : 0,
+    voucherClaimedAt:
+      typeof raw.voucherClaimedAt === 'number' && Number.isFinite(raw.voucherClaimedAt)
+        ? raw.voucherClaimedAt
+        : null,
+    reaction: typeof raw.reaction === 'string' ? raw.reaction.slice(0, 24) : '',
+    replyNote: typeof raw.replyNote === 'string' ? raw.replyNote.slice(0, 60) : '',
+  };
+}
+
+function tokensMatch(expected, actual) {
+  if (typeof expected !== 'string' || typeof actual !== 'string' || !expected || !actual) {
+    return false;
+  }
+  const a = Buffer.from(expected, 'utf8');
+  const b = Buffer.from(actual, 'utf8');
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
 }
 
 function getKvConfig() {
@@ -232,12 +274,131 @@ function validateCardBody(body) {
       payload,
       customArtworkUrl: validArtwork,
       createdAt: Date.now(),
+      ownerToken: generateOwnerToken(),
+      receipt: createInitialReceipt(),
     },
   };
 }
 
+async function loadCardById(kv, id) {
+  if (kv) {
+    try {
+      return await kvGetCard(kv, id);
+    } catch {
+      return null;
+    }
+  }
+  await ensureLocalLoaded();
+  return localStore.get(id) ?? null;
+}
+
+async function saveCardById(kv, id, entry) {
+  if (kv) {
+    return kvSetCard(kv, id, entry);
+  }
+  await ensureLocalLoaded();
+  localStore.set(id, entry);
+  try {
+    await persistLocalStore();
+  } catch {
+    // Keep in-memory store active if disk write fails
+  }
+  return true;
+}
+
 async function handleCardsApi(req, res, parsedUrl) {
   const kv = getKvConfig();
+  const subRouteMatch = parsedUrl.pathname.match(
+    /^\/api\/cards\/([A-Za-z0-9_-]{4,16})\/(event|receipt|status)\/?$/
+  );
+
+  if (subRouteMatch) {
+    const id = subRouteMatch[1];
+    const action = subRouteMatch[2];
+    const card = await loadCardById(kv, id);
+    if (!card) {
+      sendJson(res, 404, { error: 'Not Found' });
+      return;
+    }
+
+    if (action === 'status') {
+      if (req.method !== 'GET') {
+        sendJson(res, 405, { error: 'Method Not Allowed' });
+        return;
+      }
+      const token = parsedUrl.searchParams.get('token') || '';
+      if (!tokensMatch(card.ownerToken, token)) {
+        sendJson(res, 403, { error: 'Forbidden' });
+        return;
+      }
+      sendJson(res, 200, {
+        id,
+        createdAt: card.createdAt ?? Date.now(),
+        toName: typeof card.payload?.toName === 'string' ? card.payload.toName : '',
+        fromName: typeof card.payload?.fromName === 'string' ? card.payload.fromName : '',
+        voucherTitle:
+          card.payload?.voucher?.enabled && typeof card.payload.voucher.title === 'string'
+            ? card.payload.voucher.title
+            : '',
+        receipt: normalizeReceipt(card.receipt),
+      });
+      return;
+    }
+
+    if (req.method !== 'POST') {
+      sendJson(res, 405, { error: 'Method Not Allowed' });
+      return;
+    }
+
+    const bodyRes = await readJsonBody(req, 8_192);
+    if (!bodyRes.ok) {
+      sendJson(res, bodyRes.status, { error: bodyRes.error });
+      return;
+    }
+
+    const receipt = normalizeReceipt(card.receipt);
+
+    if (action === 'event') {
+      if (bodyRes.data?.type !== 'opened') {
+        sendJson(res, 400, { error: 'Unsupported event type' });
+        return;
+      }
+      const nextReceipt = {
+        ...receipt,
+        openedAt: receipt.openedAt || Date.now(),
+        openCount: receipt.openCount + 1,
+      };
+      const saved = await saveCardById(kv, id, { ...card, receipt: nextReceipt });
+      if (!saved) {
+        sendJson(res, 502, { error: 'Failed to save card event' });
+        return;
+      }
+      sendJson(res, 200, { ok: true, receipt: nextReceipt });
+      return;
+    }
+
+    if (action === 'receipt') {
+      const reaction =
+        typeof bodyRes.data?.reaction === 'string' ? bodyRes.data.reaction.trim().slice(0, 24) : '';
+      const replyNote =
+        typeof bodyRes.data?.replyNote === 'string' ? bodyRes.data.replyNote.trim().slice(0, 60) : '';
+      const now = Date.now();
+      const nextReceipt = {
+        openedAt: receipt.openedAt || now,
+        openCount: Math.max(1, receipt.openCount || 0),
+        voucherClaimedAt: receipt.voucherClaimedAt || now,
+        reaction,
+        replyNote,
+      };
+      const saved = await saveCardById(kv, id, { ...card, receipt: nextReceipt });
+      if (!saved) {
+        sendJson(res, 502, { error: 'Failed to save voucher receipt' });
+        return;
+      }
+      sendJson(res, 200, { ok: true, receipt: nextReceipt });
+      return;
+    }
+  }
 
   if (req.method === 'POST') {
     const bodyRes = await readJsonBody(req, MAX_CARDS_BODY_BYTES);
@@ -257,7 +418,7 @@ async function handleCardsApi(req, res, parsedUrl) {
         if (existing) continue;
         const saved = await kvSetCard(kv, id, validated.entry);
         if (saved) {
-          sendJson(res, 201, { id });
+          sendJson(res, 201, { id, ownerToken: validated.entry.ownerToken });
           return;
         }
       }
@@ -271,13 +432,8 @@ async function handleCardsApi(req, res, parsedUrl) {
       if (!localStore.has(id)) break;
       id = generateShortId();
     }
-    localStore.set(id, validated.entry);
-    try {
-      await persistLocalStore();
-    } catch {
-      // Keep in-memory store active if disk write fails
-    }
-    sendJson(res, 201, { id });
+    await saveCardById(null, id, validated.entry);
+    sendJson(res, 201, { id, ownerToken: validated.entry.ownerToken });
     return;
   }
 
@@ -293,18 +449,7 @@ async function handleCardsApi(req, res, parsedUrl) {
       return;
     }
 
-    let card = null;
-    if (kv) {
-      try {
-        card = await kvGetCard(kv, id);
-      } catch {
-        card = null;
-      }
-    } else {
-      await ensureLocalLoaded();
-      card = localStore.get(id) ?? null;
-    }
-
+    const card = await loadCardById(kv, id);
     if (!card) {
       sendJson(res, 404, { error: 'Not Found' });
       return;
@@ -312,6 +457,7 @@ async function handleCardsApi(req, res, parsedUrl) {
     sendJson(res, 200, {
       payload: card.payload,
       customArtworkUrl: card.customArtworkUrl ?? null,
+      receipt: normalizeReceipt(card.receipt),
     });
     return;
   }

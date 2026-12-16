@@ -8,7 +8,8 @@ import {
   syncDocumentAtmosphereColor,
 } from '../data/atmosphere';
 import type { SharedCardPayload } from '../services/shareCodec';
-import type { AtmosphereId, StudioState, TimeLockId } from '../types/studio';
+import { reportCardOpened, submitVoucherReceipt } from '../services/shareCodec';
+import type { AtmosphereId, CardReceipt, StudioState, TimeLockId } from '../types/studio';
 import {
   exportAvatar,
   exportGreetingCard,
@@ -33,6 +34,8 @@ interface UnboxCardViewProps {
   payload: SharedCardPayload;
   customArtworkUrl?: string | null;
   atmosphere?: AtmosphereId;
+  cardId?: string | null;
+  initialReceipt?: CardReceipt | null;
   isPreviewMode?: boolean;
   onBackToStudio: () => void;
   onReplyToSender?: (replyTo: string, replyFrom: string) => void;
@@ -59,6 +62,8 @@ export const UnboxCardView: React.FC<UnboxCardViewProps> = ({
   payload,
   customArtworkUrl = null,
   atmosphere,
+  cardId = null,
+  initialReceipt = null,
   isPreviewMode = false,
   onBackToStudio,
   onReplyToSender,
@@ -67,6 +72,7 @@ export const UnboxCardView: React.FC<UnboxCardViewProps> = ({
   const [windowRevealed, setWindowRevealed] = useState(false);
   const [frostDismissed, setFrostDismissed] = useState(false);
   const [cardOpened, setCardOpened] = useState(false);
+  const [receipt, setReceipt] = useState<CardReceipt | null>(initialReceipt);
   const [exporting, setExporting] = useState(false);
   const [exportingMerch, setExportingMerch] = useState<GiftBoxMerchItem | null>(null);
   const [musicPlaying, setMusicPlaying] = useState(false);
@@ -75,6 +81,11 @@ export const UnboxCardView: React.FC<UnboxCardViewProps> = ({
   const [stormTrigger, setStormTrigger] = useState<SnowStormTrigger | null>(null);
   const dismissTimerRef = useRef<number | null>(null);
   const autoOpenTimerRef = useRef<number | null>(null);
+  const openedReportedRef = useRef(false);
+
+  useEffect(() => {
+    setReceipt(initialReceipt);
+  }, [initialReceipt]);
 
   const resolvedAtmo =
     atmosphere ?? resolveAtmosphere(customArtworkUrl ? 'upload' : 'preset', payload.presetId);
@@ -182,6 +193,12 @@ export const UnboxCardView: React.FC<UnboxCardViewProps> = ({
     setWindowRevealed(true);
     triggerSnowStorm();
     startBoxMusic();
+    if (!isPreviewMode && cardId && !openedReportedRef.current) {
+      openedReportedRef.current = true;
+      void reportCardOpened(cardId).then((next) => {
+        if (next) setReceipt(next);
+      });
+    }
     if (dismissTimerRef.current !== null) {
       window.clearTimeout(dismissTimerRef.current);
     }
@@ -319,6 +336,17 @@ export const UnboxCardView: React.FC<UnboxCardViewProps> = ({
             blessingText={payload.text}
             voucher={payload.voucher}
             mode="unbox"
+            initialReceipt={receipt}
+            canClaim={!isPreviewMode && Boolean(cardId)}
+            onClaimReceipt={
+              !isPreviewMode && cardId
+                ? async (reaction, replyNote) => {
+                    const next = await submitVoucherReceipt(cardId, reaction, replyNote);
+                    if (next) setReceipt(next);
+                    return next;
+                  }
+                : undefined
+            }
             onOpenCard={handleOpenCardManually}
           />
 

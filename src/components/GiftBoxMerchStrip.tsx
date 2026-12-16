@@ -17,7 +17,7 @@ interface GiftBoxMerchStripProps {
 }
 
 const MERCH_ITEMS: ReadonlyArray<{ id: GiftBoxMerchItem; label: string; tag: string }> = [
-  { id: 'redpacket', label: '红包封面', tag: '微信可用' },
+  { id: 'redpacket', label: '节日海报', tag: '朋友圈配图' },
   { id: 'wallpaper', label: '锁屏壁纸', tag: '9:16 高清' },
   { id: 'avatar', label: '圣诞头像', tag: '花环徽章' },
 ];

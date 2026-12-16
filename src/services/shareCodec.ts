@@ -3,6 +3,8 @@ import { defaultEnvelopeForAtmosphere, resolveAtmosphere } from '../data/atmosph
 import { ALL_CURATED_BLESSINGS, VOUCHER_PRESETS } from '../data/blessings';
 import { STICKER_PRESETS } from '../data/stickers';
 import type {
+  CardReceipt,
+  CardStatusResponse,
   CardTemplateId,
   EnvelopeStyleId,
   FilterId,
@@ -43,7 +45,23 @@ const MUSIC_TRACK_IDS: MusicTrackId[] = ['wish', 'jingle', 'silent', 'none'];
 const TIME_LOCK_IDS: TimeLockId[] = ['none', 'eve', 'christmas'];
 const SHORT_PATH_RE = /^\/c\/([A-Za-z0-9_-]{4,16})\/?$/;
 const VALID_SHORT_ID_RE = /^[A-Za-z0-9_-]{4,16}$/;
+const VALID_TRACK_TOKEN_RE = /^[A-Za-z0-9_-]{6,24}$/;
 const MAX_COMPACT_IMAGE_BYTES = 350_000;
+
+function normalizeReceipt(raw: unknown): CardReceipt | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Partial<CardReceipt>;
+  return {
+    openedAt: typeof r.openedAt === 'number' && Number.isFinite(r.openedAt) ? r.openedAt : null,
+    openCount: typeof r.openCount === 'number' && Number.isFinite(r.openCount) ? r.openCount : 0,
+    voucherClaimedAt:
+      typeof r.voucherClaimedAt === 'number' && Number.isFinite(r.voucherClaimedAt)
+        ? r.voucherClaimedAt
+        : null,
+    reaction: typeof r.reaction === 'string' ? r.reaction : '',
+    replyNote: typeof r.replyNote === 'string' ? r.replyNote : '',
+  };
+}
 
 function toBase64Url(input: string): string {
   const bytes = new TextEncoder().encode(input);
@@ -108,6 +126,16 @@ export function extractShortCardId(pathname: string, search: string): string | n
   try {
     const queryId = new URLSearchParams(search).get('s');
     if (queryId && VALID_SHORT_ID_RE.test(queryId)) return queryId;
+  } catch {
+    // Ignore malformed query string
+  }
+  return null;
+}
+
+export function extractTrackToken(search: string): string | null {
+  try {
+    const token = new URLSearchParams(search).get('track');
+    if (token && VALID_TRACK_TOKEN_RE.test(token)) return token;
   } catch {
     // Ignore malformed query string
   }
@@ -328,41 +356,64 @@ export function decodeCardFromUrl(search: string): SharedCardPayload | null {
   }
 }
 
-async function compressUploadedArtworkForShare(dataUrl: string): Promise<string | null> {
-  if (!dataUrl || typeof document === 'undefined') return null;
-  if (dataUrl.length <= MAX_COMPACT_IMAGE_BYTES) return dataUrl;
+function renderScaledJpeg(img: HTMLImageElement, maxSide: number, quality: number): string | null {
+  const scale = Math.min(1, maxSide / Math.max(img.width || 1, img.height || 1));
+  const w = Math.max(1, Math.round((img.width || maxSide) * scale));
+  const h = Math.max(1, Math.round((img.height || maxSide) * scale));
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  ctx.drawImage(img, 0, 0, w, h);
+  return canvas.toDataURL('image/jpeg', quality);
+}
+
+export async function compressUploadedImage(
+  dataUrl: string,
+  maxSide = 960,
+  maxBytes = 320_000
+): Promise<string> {
+  if (!dataUrl || typeof document === 'undefined') return dataUrl;
+  if (dataUrl.length <= maxBytes && dataUrl.startsWith('data:image/jpeg')) return dataUrl;
 
   return new Promise((resolve) => {
     const img = new Image();
     img.onload = () => {
       try {
-        const maxSide = 720;
-        const scale = Math.min(1, maxSide / Math.max(img.width || 1, img.height || 1));
-        const w = Math.max(1, Math.round((img.width || maxSide) * scale));
-        const h = Math.max(1, Math.round((img.height || maxSide) * scale));
-        const canvas = document.createElement('canvas');
-        canvas.width = w;
-        canvas.height = h;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          resolve(null);
+        const first = renderScaledJpeg(img, maxSide, 0.82);
+        if (first && first.length <= maxBytes) {
+          resolve(first);
           return;
         }
-        ctx.drawImage(img, 0, 0, w, h);
-        const compressed = canvas.toDataURL('image/jpeg', 0.78);
-        resolve(compressed.length <= MAX_COMPACT_IMAGE_BYTES ? compressed : null);
+        const second = renderScaledJpeg(img, Math.min(maxSide, 720), 0.72);
+        if (second && second.length <= maxBytes) {
+          resolve(second);
+          return;
+        }
+        resolve(second || first || dataUrl);
       } catch {
-        resolve(null);
+        resolve(dataUrl);
       }
     };
-    img.onerror = () => resolve(null);
+    img.onerror = () => resolve(dataUrl);
     img.src = dataUrl;
   });
 }
 
-export async function createShortCardShareUrl(
-  state: StudioState
-): Promise<{ ok: true; url: string; mode: 'short' | 'compact' } | { ok: false; reason: string }> {
+async function compressUploadedArtworkForShare(dataUrl: string): Promise<string | null> {
+  if (!dataUrl || typeof document === 'undefined') return null;
+  if (dataUrl.length <= MAX_COMPACT_IMAGE_BYTES) return dataUrl;
+  const compressed = await compressUploadedImage(dataUrl, 720, MAX_COMPACT_IMAGE_BYTES);
+  return compressed.length <= MAX_COMPACT_IMAGE_BYTES ? compressed : null;
+}
+
+export type CreateShortShareResult =
+  | { ok: true; url: string; mode: 'short'; id: string; ownerToken?: string }
+  | { ok: true; url: string; mode: 'compact' }
+  | { ok: false; reason: string };
+
+export async function createShortCardShareUrl(state: StudioState): Promise<CreateShortShareResult> {
   const payload = studioStateToSharedPayload(state);
   let customArtworkUrl: string | null = null;
   if (state.artworkSource === 'upload' && state.uploadedDataUrl) {
@@ -382,12 +433,18 @@ export async function createShortCardShareUrl(
       signal: controller.signal,
     });
     if (res.ok) {
-      const data = (await res.json()) as { id?: unknown };
+      const data = (await res.json()) as { id?: unknown; ownerToken?: unknown };
       if (typeof data?.id === 'string' && VALID_SHORT_ID_RE.test(data.id)) {
+        const ownerToken =
+          typeof data.ownerToken === 'string' && VALID_TRACK_TOKEN_RE.test(data.ownerToken)
+            ? data.ownerToken
+            : undefined;
         return {
           ok: true,
           url: `${window.location.origin}/c/${data.id}`,
           mode: 'short',
+          id: data.id,
+          ownerToken,
         };
       }
     }
@@ -402,9 +459,11 @@ export async function createShortCardShareUrl(
   return { ok: true, url: fallback.url, mode: 'compact' };
 }
 
-export async function fetchShortCardById(
-  id: string
-): Promise<{ payload: SharedCardPayload; customArtworkUrl?: string | null } | null> {
+export async function fetchShortCardById(id: string): Promise<{
+  payload: SharedCardPayload;
+  customArtworkUrl?: string | null;
+  receipt?: CardReceipt | null;
+} | null> {
   if (!VALID_SHORT_ID_RE.test(id)) return null;
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), 4500);
@@ -413,17 +472,86 @@ export async function fetchShortCardById(
       signal: controller.signal,
     });
     if (!res.ok) return null;
-    const data = (await res.json()) as { payload?: unknown; customArtworkUrl?: unknown };
+    const data = (await res.json()) as {
+      payload?: unknown;
+      customArtworkUrl?: unknown;
+      receipt?: unknown;
+    };
     const normalized = normalizeSharedPayload(data?.payload);
     if (!normalized) return null;
     const customArtworkUrl =
       typeof data.customArtworkUrl === 'string' && data.customArtworkUrl.startsWith('data:image/')
         ? data.customArtworkUrl
         : null;
-    return { payload: normalized, customArtworkUrl };
+    return {
+      payload: normalized,
+      customArtworkUrl,
+      receipt: normalizeReceipt(data?.receipt),
+    };
   } catch {
     return null;
   } finally {
     window.clearTimeout(timer);
+  }
+}
+
+export async function reportCardOpened(id: string): Promise<CardReceipt | null> {
+  if (!VALID_SHORT_ID_RE.test(id)) return null;
+  try {
+    const res = await fetch(`/api/cards/${encodeURIComponent(id)}/event`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type: 'opened' }),
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { receipt?: unknown };
+    return normalizeReceipt(data?.receipt);
+  } catch {
+    return null;
+  }
+}
+
+export async function submitVoucherReceipt(
+  id: string,
+  reaction: string,
+  replyNote: string
+): Promise<CardReceipt | null> {
+  if (!VALID_SHORT_ID_RE.test(id)) return null;
+  try {
+    const res = await fetch(`/api/cards/${encodeURIComponent(id)}/receipt`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reaction, replyNote }),
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { receipt?: unknown };
+    return normalizeReceipt(data?.receipt);
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchCardStatus(
+  id: string,
+  ownerToken: string
+): Promise<CardStatusResponse | null> {
+  if (!VALID_SHORT_ID_RE.test(id) || !VALID_TRACK_TOKEN_RE.test(ownerToken)) return null;
+  try {
+    const res = await fetch(
+      `/api/cards/${encodeURIComponent(id)}/status?token=${encodeURIComponent(ownerToken)}`
+    );
+    if (!res.ok) return null;
+    const data = (await res.json()) as Partial<CardStatusResponse>;
+    if (typeof data?.id !== 'string') return null;
+    return {
+      id: data.id,
+      createdAt: typeof data.createdAt === 'number' ? data.createdAt : Date.now(),
+      toName: typeof data.toName === 'string' ? data.toName : '',
+      fromName: typeof data.fromName === 'string' ? data.fromName : '',
+      voucherTitle: typeof data.voucherTitle === 'string' ? data.voucherTitle : '',
+      receipt: normalizeReceipt(data.receipt),
+    };
+  } catch {
+    return null;
   }
 }

@@ -16,11 +16,13 @@ interface SealEnvelopeModalProps {
   canNativeShare?: boolean;
   exportingPoster?: boolean;
   fallbackShareText?: string | null;
+  hasTrackStatus?: boolean;
   onArrivalGlow?: () => void;
   onSendLetter?: () => void;
   onCopyShareLink: () => Promise<boolean> | boolean | void;
   onNativeShare?: () => void;
   onOpenUnboxPreview: () => void;
+  onOpenTrack?: () => void;
   onExportSharePoster: () => void;
   onExportCardImage: () => void;
   onWriteAnother: () => void;
@@ -58,10 +60,12 @@ export const SealEnvelopeModal: React.FC<SealEnvelopeModalProps> = ({
   canNativeShare = false,
   exportingPoster = false,
   fallbackShareText = null,
+  hasTrackStatus = false,
   onArrivalGlow,
   onCopyShareLink,
   onNativeShare,
   onOpenUnboxPreview,
+  onOpenTrack,
   onExportSharePoster,
   onExportCardImage,
   onWriteAnother,
@@ -298,6 +302,20 @@ export const SealEnvelopeModal: React.FC<SealEnvelopeModalProps> = ({
             >
               体验擦窗拆信
             </button>
+            {hasTrackStatus && onOpenTrack && (
+              <>
+                <span aria-hidden="true" className="opacity-45">
+                  ·
+                </span>
+                <button
+                  type="button"
+                  onClick={onOpenTrack}
+                  className="cursor-pointer opacity-85 transition hover:opacity-100"
+                >
+                  查看 TA 拆封动态
+                </button>
+              </>
+            )}
             <span aria-hidden="true" className="opacity-45">
               ·
             </span>

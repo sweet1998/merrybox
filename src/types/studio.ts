@@ -106,3 +106,31 @@ export interface ExportResult {
   filename: string;
   dataUrl: string;
 }
+
+export interface CardReceipt {
+  openedAt: number | null;
+  openCount: number;
+  voucherClaimedAt: number | null;
+  reaction: string;
+  replyNote: string;
+}
+
+export interface SentCardRecord {
+  id: string;
+  ownerToken: string;
+  toName: string;
+  fromName: string;
+  voucherTitle: string;
+  createdAt: number;
+  shareUrl: string;
+  receipt?: CardReceipt | null;
+}
+
+export interface CardStatusResponse {
+  id: string;
+  createdAt: number;
+  toName: string;
+  fromName: string;
+  voucherTitle: string;
+  receipt: CardReceipt | null;
+}

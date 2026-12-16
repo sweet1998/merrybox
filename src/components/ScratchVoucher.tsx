@@ -1,20 +1,34 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
-import { ChevronRight, Gift, Sparkles } from 'lucide-react';
-import type { AtmosphereId, VoucherState } from '../types/studio';
+import { Check, ChevronRight, Gift, Loader2, Sparkles } from 'lucide-react';
+import type { AtmosphereId, CardReceipt, VoucherState } from '../types/studio';
 import { fireVoucherRevealConfetti } from '../utils/celebrationVfx';
 import { playScratchSparkleSound, playVoucherWinSound } from '../utils/musicBox';
+
+const QUICK_REACTIONS = ['已截图为证', '哈哈哈记账了', '太暖啦谢谢你'] as const;
+
+function formatShortTime(ts: number): string {
+  const d = new Date(ts);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
 
 interface ScratchVoucherProps {
   voucher: VoucherState;
   compact?: boolean;
   atmosphere?: AtmosphereId;
+  initialReceipt?: CardReceipt | null;
+  canClaim?: boolean;
+  onClaimReceipt?: (reaction: string, replyNote: string) => Promise<CardReceipt | null>;
 }
 
 export const ScratchVoucher: React.FC<ScratchVoucherProps> = ({
   voucher,
   compact = false,
   atmosphere = 'cafe',
+  initialReceipt = null,
+  canClaim = false,
+  onClaimReceipt,
 }) => {
   const trackRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<{ active: boolean; startX: number; moved: boolean }>({
@@ -23,14 +37,29 @@ export const ScratchVoucher: React.FC<ScratchVoucherProps> = ({
     moved: false,
   });
   const prevRevealedRef = useRef(false);
-  const [revealed, setRevealed] = useState(false);
-  const [peelRatio, setPeelRatio] = useState(0);
+  const alreadyClaimed = Boolean(initialReceipt?.voucherClaimedAt);
+  const [revealed, setRevealed] = useState(alreadyClaimed);
+  const [peelRatio, setPeelRatio] = useState(alreadyClaimed ? 1 : 0);
+  const [claimedReceipt, setClaimedReceipt] = useState<CardReceipt | null>(initialReceipt);
+  const [selectedReaction, setSelectedReaction] = useState<string>(QUICK_REACTIONS[0]);
+  const [replyNote, setReplyNote] = useState('');
+  const [submittingClaim, setSubmittingClaim] = useState(false);
 
   useEffect(() => {
+    setClaimedReceipt(initialReceipt);
+    if (initialReceipt?.voucherClaimedAt) {
+      prevRevealedRef.current = true;
+      setRevealed(true);
+      setPeelRatio(1);
+    }
+  }, [initialReceipt]);
+
+  useEffect(() => {
+    if (initialReceipt?.voucherClaimedAt) return;
     setRevealed(false);
     setPeelRatio(0);
     prevRevealedRef.current = false;
-  }, [voucher.title, voucher.detail, voucher.enabled]);
+  }, [voucher.title, voucher.detail, voucher.enabled, initialReceipt?.voucherClaimedAt]);
 
   useEffect(() => {
     if (revealed && !prevRevealedRef.current) {
@@ -87,6 +116,27 @@ export const ScratchVoucher: React.FC<ScratchVoucherProps> = ({
     if (revealed || dragRef.current.moved) return;
     setPeelRatio(1);
     setRevealed(true);
+  };
+
+  const handleClaimSubmit = async () => {
+    if (!onClaimReceipt || submittingClaim) return;
+    setSubmittingClaim(true);
+    try {
+      const updated = await onClaimReceipt(selectedReaction, replyNote.trim());
+      if (updated) {
+        setClaimedReceipt(updated);
+      } else {
+        setClaimedReceipt({
+          openedAt: claimedReceipt?.openedAt ?? Date.now(),
+          openCount: Math.max(1, claimedReceipt?.openCount ?? 1),
+          voucherClaimedAt: Date.now(),
+          reaction: selectedReaction,
+          replyNote: replyNote.trim(),
+        });
+      }
+    } finally {
+      setSubmittingClaim(false);
+    }
   };
 
   if (!voucher.enabled) return null;
@@ -217,6 +267,72 @@ export const ScratchVoucher: React.FC<ScratchVoucherProps> = ({
           <span className="w-6" aria-hidden="true" />
         </motion.div>
       </div>
+
+      {revealed && claimedReceipt?.voucherClaimedAt && (
+        <div className="mt-2 rounded-xl border border-[#C89B4E]/45 bg-[#FFF6E4] px-2.5 py-1.5 text-left">
+          <div className="flex items-center justify-between gap-2 text-[10.5px] font-semibold text-[#8C2D1E]">
+            <span className="inline-flex items-center gap-1">
+              <Check className="h-3 w-3" />
+              已签收
+            </span>
+            <span className="opacity-80">{formatShortTime(claimedReceipt.voucherClaimedAt)}</span>
+          </div>
+          {(claimedReceipt.reaction || claimedReceipt.replyNote) && (
+            <p className="mt-0.5 truncate text-[10.5px] text-[#5C3A24]">
+              {claimedReceipt.reaction}
+              {claimedReceipt.reaction && claimedReceipt.replyNote ? ' · ' : ''}
+              {claimedReceipt.replyNote}
+            </p>
+          )}
+        </div>
+      )}
+
+      {revealed && canClaim && !claimedReceipt?.voucherClaimedAt && (
+        <div className="mt-2 space-y-1.5 rounded-xl border border-[#C89B4E]/35 bg-[#FFF7E8] p-2 text-left">
+          <div className="flex flex-wrap gap-1">
+            {QUICK_REACTIONS.map((item) => {
+              const active = selectedReaction === item;
+              return (
+                <button
+                  key={item}
+                  type="button"
+                  onClick={() => setSelectedReaction(item)}
+                  className={`cursor-pointer rounded-full px-2 py-0.5 text-[10px] font-medium transition ${
+                    active
+                      ? 'bg-[#A8242C] text-[#FFFDF9] shadow-sm'
+                      : 'border border-[#D4AF6A]/45 bg-white/80 text-[#6B4A2D] hover:bg-white'
+                  }`}
+                >
+                  {item}
+                </button>
+              );
+            })}
+          </div>
+          <div className="flex items-center gap-1.5">
+            <input
+              type="text"
+              maxLength={60}
+              value={replyNote}
+              onChange={(e) => setReplyNote(e.target.value)}
+              placeholder="给 TA 留一句悄悄话（选填）"
+              className="min-w-0 flex-1 rounded-lg border border-[#D4AF6A]/55 bg-white/90 px-2 py-1 text-[11px] text-[#261C14] placeholder:text-[#9E846C] focus:border-[#A8242C] focus:outline-none"
+            />
+            <button
+              type="button"
+              disabled={submittingClaim}
+              onClick={() => void handleClaimSubmit()}
+              className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg bg-gradient-to-r from-[#B82830] to-[#941B22] px-2.5 py-1 text-[10.5px] font-semibold text-[#FFFDF9] shadow-sm transition hover:brightness-110 active:scale-95 disabled:opacity-65"
+            >
+              {submittingClaim ? (
+                <Loader2 className="h-3 w-3 animate-spin" />
+              ) : (
+                <Check className="h-3 w-3" />
+              )}
+              <span>收下这张券</span>
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

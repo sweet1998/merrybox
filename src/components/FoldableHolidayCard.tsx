@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import {
+  Camera,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -9,15 +10,18 @@ import {
   Loader2,
   PenLine,
   RefreshCw,
+  RotateCcw,
   Sparkles,
 } from 'lucide-react';
 import { ATMOSPHERE_UI } from '../data/atmosphere';
 import { pickCuratedBlessing, VOUCHER_PRESETS } from '../data/blessings';
 import { getFilterById } from '../data/filters';
 import { getStickerById } from '../data/stickers';
+import { compressUploadedImage } from '../services/shareCodec';
 import type {
   AtmosphereId,
   BlessingState,
+  CardReceipt,
   FilterId,
   RecipientType,
   StickerInstance,
@@ -39,6 +43,10 @@ interface FoldableHolidayCardProps {
   editable?: boolean;
   blessing?: BlessingState;
   generating?: boolean;
+  isCustomPhoto?: boolean;
+  initialReceipt?: CardReceipt | null;
+  canClaim?: boolean;
+  onClaimReceipt?: (reaction: string, replyNote: string) => Promise<CardReceipt | null>;
   onOpenCard: (clientX?: number, clientY?: number) => void;
   onSwipePreset?: (dir: -1 | 1) => void;
   onRequestEdit?: () => void;
@@ -48,6 +56,8 @@ interface FoldableHolidayCardProps {
   onGenerateAI?: () => void;
   onOpenVisualEditor?: () => void;
   onStepPreset?: (dir: -1 | 1) => void;
+  onQuickUploadPhoto?: (dataUrl: string) => void;
+  onRestorePresetArtwork?: () => void;
 }
 
 const RECIPIENT_TABS: Array<{ id: RecipientType; label: string }> = [
@@ -164,6 +174,10 @@ export const FoldableHolidayCard: React.FC<FoldableHolidayCardProps> = ({
   editable = false,
   blessing,
   generating = false,
+  isCustomPhoto = false,
+  initialReceipt = null,
+  canClaim = false,
+  onClaimReceipt,
   onOpenCard,
   onSwipePreset,
   onRequestEdit,
@@ -173,6 +187,8 @@ export const FoldableHolidayCard: React.FC<FoldableHolidayCardProps> = ({
   onGenerateAI,
   onOpenVisualEditor,
   onStepPreset,
+  onQuickUploadPhoto,
+  onRestorePresetArtwork,
 }) => {
   const ui = ATMOSPHERE_UI[atmosphere];
   const theme = CARD_THEME[atmosphere];
@@ -184,6 +200,8 @@ export const FoldableHolidayCard: React.FC<FoldableHolidayCardProps> = ({
 
   const [tilt, setTilt] = useState({ rx: 0, ry: 0, gx: 50, gy: 35 });
   const [previewScratch, setPreviewScratch] = useState(false);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const quickPhotoInputRef = useRef<HTMLInputElement>(null);
   const coverDragRef = useRef<{ active: boolean; x: number; y: number; time: number }>({
     active: false,
     x: 0,
@@ -192,15 +210,39 @@ export const FoldableHolidayCard: React.FC<FoldableHolidayCardProps> = ({
   });
 
   const canEdit = Boolean(isOpen && editable && blessing && onBlessingChange);
+  const hasReceiptArea =
+    mode === 'unbox' && voucher.enabled && (canClaim || Boolean(initialReceipt?.voucherClaimedAt));
   const lowerHeight = voucher.enabled
     ? canEdit
       ? 374
-      : 324
+      : hasReceiptArea
+        ? 442
+        : 324
     : canEdit
       ? 280
       : 244;
   const openTotalHeight = UPPER_HEIGHT + lowerHeight;
   const closedOffsetY = mode === 'studio' ? -112 : -110;
+
+  const handleQuickPhotoFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !onQuickUploadPhoto) return;
+    setUploadingPhoto(true);
+    const reader = new FileReader();
+    reader.onload = async () => {
+      try {
+        if (typeof reader.result === 'string') {
+          const compressed = await compressUploadedImage(reader.result);
+          onQuickUploadPhoto(compressed);
+        }
+      } finally {
+        setUploadingPhoto(false);
+      }
+    };
+    reader.onerror = () => setUploadingPhoto(false);
+    reader.readAsDataURL(file);
+  };
 
   const handleStagePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (isOpen) return;
@@ -221,6 +263,7 @@ export const FoldableHolidayCard: React.FC<FoldableHolidayCardProps> = ({
 
   const handleCoverPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (isOpen) return;
+    if ((e.target as HTMLElement | null)?.closest('button, input, label')) return;
     coverDragRef.current = {
       active: true,
       x: e.clientX,
@@ -230,7 +273,12 @@ export const FoldableHolidayCard: React.FC<FoldableHolidayCardProps> = ({
   };
 
   const handleCoverPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (isOpen || !coverDragRef.current.active) return;
+    if (isOpen) return;
+    if ((e.target as HTMLElement | null)?.closest('button, input, label')) {
+      coverDragRef.current.active = false;
+      return;
+    }
+    if (!coverDragRef.current.active) return;
     const dx = e.clientX - coverDragRef.current.x;
     const dy = e.clientY - coverDragRef.current.y;
     const dt = performance.now() - coverDragRef.current.time;
@@ -622,7 +670,14 @@ export const FoldableHolidayCard: React.FC<FoldableHolidayCardProps> = ({
                 ) : (
                   voucher.enabled && (
                     <div className="relative z-10 mt-2.5">
-                      <ScratchVoucher voucher={voucher} compact atmosphere={atmosphere} />
+                      <ScratchVoucher
+                        voucher={voucher}
+                        compact
+                        atmosphere={atmosphere}
+                        initialReceipt={initialReceipt}
+                        canClaim={canClaim}
+                        onClaimReceipt={onClaimReceipt}
+                      />
                     </div>
                   )
                 )}
@@ -749,6 +804,53 @@ export const FoldableHolidayCard: React.FC<FoldableHolidayCardProps> = ({
                     MERRY CHRISTMAS · 2026
                   </span>
                 </div>
+
+                {mode === 'studio' && !isOpen && onQuickUploadPhoto && (
+                  <div
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onPointerUp={(e) => e.stopPropagation()}
+                    onClick={(e) => e.stopPropagation()}
+                    className="pointer-events-auto absolute right-3 top-11 z-20 flex items-center gap-1"
+                  >
+                    <input
+                      ref={quickPhotoInputRef}
+                      type="file"
+                      accept="image/*"
+                      onChange={handleQuickPhotoFileChange}
+                      className="hidden"
+                    />
+                    <button
+                      type="button"
+                      disabled={uploadingPhoto}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        quickPhotoInputRef.current?.click();
+                      }}
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-white/30 bg-black/48 px-2.5 py-1 text-[10.5px] font-medium text-[#FFF7E6] shadow-md backdrop-blur-md transition hover:bg-black/62 active:scale-95 disabled:opacity-65"
+                    >
+                      {uploadingPhoto ? (
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                      ) : (
+                        <Camera className="h-3 w-3" />
+                      )}
+                      <span>{uploadingPhoto ? '处理中…' : isCustomPhoto ? '换照片' : '传合照'}</span>
+                    </button>
+                    {isCustomPhoto && onRestorePresetArtwork && (
+                      <button
+                        type="button"
+                        aria-label="恢复默认插画"
+                        title="恢复默认插画"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onRestorePresetArtwork();
+                        }}
+                        className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border border-white/25 bg-black/48 text-[#FFF7E6] shadow-md backdrop-blur-md transition hover:bg-black/65 active:scale-95"
+                      >
+                        <RotateCcw className="h-3 w-3" />
+                      </button>
+                    )}
+                  </div>
+                )}
 
                 <div className="pointer-events-none absolute inset-x-3.5 bottom-3 flex items-end justify-between gap-2 rounded-2xl border border-white/18 bg-black/42 px-3 py-2 text-white backdrop-blur-md">
                   <div className="min-w-0">

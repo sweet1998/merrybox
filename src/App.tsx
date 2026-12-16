@@ -6,6 +6,7 @@ import {
   Download,
   Gift,
   MailOpen,
+  PackageCheck,
   Palette,
   PenLine,
   Send,
@@ -33,18 +34,24 @@ import {
   createShortCardShareUrl,
   decodeCardFromUrl,
   extractShortCardId,
+  extractTrackToken,
+  fetchCardStatus,
   fetchShortCardById,
   studioStateToSharedPayload,
+  type CreateShortShareResult,
   type SharedCardPayload,
 } from './services/shareCodec';
+import { loadSentCards, saveSentCard, updateSentCardReceipt } from './services/sentCardsStore';
 import type {
   AvatarFrameId,
   BlessingState,
+  CardReceipt,
   ExportResult,
   FilterId,
   MerchTypeId,
   MusicTrackId,
   RedPacketBadgeId,
+  SentCardRecord,
   StickerInstance,
   StudioState,
   TimeLockId,
@@ -63,6 +70,7 @@ import { primeMobileInteractiveMedia } from './utils/mobileSensors';
 import { stopMusicBox, unlockMobileAudio } from './utils/musicBox';
 
 import { SealEnvelopeModal } from './components/SealEnvelopeModal';
+import { SentCardsModal } from './components/SentCardsModal';
 
 const ExportModal = lazy(() =>
   import('./components/ExportModal').then((m) => ({ default: m.ExportModal }))
@@ -130,13 +138,23 @@ export function App(): React.ReactElement {
     () => extractShortCardId(window.location.pathname, window.location.search),
     []
   );
+  const trackToken = useMemo<string | null>(() => extractTrackToken(window.location.search), []);
 
   const [state, setState] = useState<StudioState>(INITIAL_STATE);
   const [loadedShortCard, setLoadedShortCard] = useState<{
     payload: SharedCardPayload;
     customArtworkUrl?: string | null;
+    receipt?: CardReceipt | null;
   } | null>(null);
-  const [loadingShortCard, setLoadingShortCard] = useState<boolean>(Boolean(shortCardId));
+  const [loadingShortCard, setLoadingShortCard] = useState<boolean>(
+    Boolean(shortCardId && !trackToken)
+  );
+  const [standaloneTrackRecord, setStandaloneTrackRecord] = useState<SentCardRecord | null>(null);
+  const [loadingStandaloneTrack, setLoadingStandaloneTrack] = useState<boolean>(
+    Boolean(shortCardId && trackToken)
+  );
+  const [sentCards, setSentCards] = useState<SentCardRecord[]>(() => loadSentCards());
+  const [sentModalOpen, setSentModalOpen] = useState(false);
   const [viewMode, setViewMode] = useState<'studio' | 'bundle'>('studio');
   const [bundleTab, setBundleTab] = useState<MerchBundleTab>('redpacket');
   const [isBookOpen, setIsBookOpen] = useState(false);
@@ -155,9 +173,8 @@ export function App(): React.ReactElement {
   const [preparedShareUrl, setPreparedShareUrl] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [stormTrigger, setStormTrigger] = useState<SnowStormTrigger | null>(null);
-  const preparingShareRef = useRef<
-    Promise<{ ok: true; url: string; mode: 'short' | 'compact' } | { ok: false; reason: string }> | null
-  >(null);
+  const preparingShareRef = useRef<Promise<CreateShortShareResult> | null>(null);
+  const savedShortIdsRef = useRef<Set<string>>(new Set());
 
   const atmosphere = resolveAtmosphere(state.artworkSource, state.presetId);
   const ui = ATMOSPHERE_UI[atmosphere];
@@ -239,7 +256,7 @@ export function App(): React.ReactElement {
   }, []);
 
   useEffect(() => {
-    if (!shortCardId) return;
+    if (!shortCardId || trackToken) return;
     let active = true;
     fetchShortCardById(shortCardId).then((card) => {
       if (!active) return;
@@ -254,7 +271,51 @@ export function App(): React.ReactElement {
     return () => {
       active = false;
     };
-  }, [shortCardId]);
+  }, [shortCardId, trackToken]);
+
+  useEffect(() => {
+    if (!shortCardId || !trackToken) return;
+    let active = true;
+    fetchCardStatus(shortCardId, trackToken).then((status) => {
+      if (!active) return;
+      setLoadingStandaloneTrack(false);
+      if (status) {
+        setStandaloneTrackRecord({
+          id: status.id,
+          ownerToken: trackToken,
+          toName: status.toName,
+          fromName: status.fromName,
+          voucherTitle: status.voucherTitle,
+          createdAt: status.createdAt,
+          shareUrl: `${window.location.origin}/c/${status.id}`,
+          receipt: status.receipt,
+        });
+      } else {
+        window.history.replaceState({}, '', '/');
+        showToast('追踪链接已失效或无权限查看，为你打开工坊');
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [shortCardId, trackToken]);
+
+  const recordPreparedShare = (res: CreateShortShareResult) => {
+    if (!res.ok || res.mode !== 'short' || !res.ownerToken) return;
+    if (savedShortIdsRef.current.has(res.id)) return;
+    savedShortIdsRef.current.add(res.id);
+    const next = saveSentCard({
+      id: res.id,
+      ownerToken: res.ownerToken,
+      toName: state.blessing.toName.trim(),
+      fromName: state.blessing.fromName.trim(),
+      voucherTitle: state.voucher.enabled ? state.voucher.title.trim() : '',
+      createdAt: Date.now(),
+      shareUrl: res.url,
+      receipt: null,
+    });
+    setSentCards(next);
+  };
 
   useEffect(() => {
     if (sealPhase !== 'sent') {
@@ -268,6 +329,7 @@ export function App(): React.ReactElement {
     promise.then((res) => {
       if (!cancelled && res.ok) {
         setPreparedShareUrl(res.url);
+        recordPreparedShare(res);
       }
     });
     return () => {
@@ -315,8 +377,59 @@ export function App(): React.ReactElement {
     );
   }
 
+  if (loadingStandaloneTrack && !dismissedUrlShare) {
+    return (
+      <div className="flex min-h-[100dvh] flex-col items-center justify-center bg-[#060C18] px-6 text-center text-[#F2F8FF]">
+        <div className="mb-3 h-8 w-8 animate-spin rounded-full border-2 border-white/20 border-t-[#9CE6FF]" />
+        <p className="font-serif-cn text-sm tracking-wide text-[#DCE9F8]">正在读取礼盒动态…</p>
+      </div>
+    );
+  }
+
+  if (standaloneTrackRecord && !dismissedUrlShare) {
+    return (
+      <div className={`min-h-[100dvh] ${ui.stageClass}`}>
+        <SentCardsModal
+          open
+          standaloneMode
+          atmosphere={atmosphere}
+          records={[standaloneTrackRecord]}
+          onUpdateReceipt={(id, receipt) => {
+            setStandaloneTrackRecord((prev) => (prev && prev.id === id ? { ...prev, receipt } : prev));
+            setSentCards(updateSentCardReceipt(id, receipt));
+          }}
+          onCopyText={async (text, label) => {
+            try {
+              await navigator.clipboard.writeText(text);
+              showToast(label);
+              return true;
+            } catch {
+              showToast('复制失败，请长按链接手动复制');
+              return false;
+            }
+          }}
+          onClose={() => {
+            setStandaloneTrackRecord(null);
+            setDismissedUrlShare(true);
+            window.history.replaceState({}, '', '/');
+          }}
+        />
+        {toastMessage && (
+          <div className="fixed left-1/2 top-14 z-50 flex max-w-[360px] -translate-x-1/2 items-center gap-2 rounded-full border border-[#D4AF6A]/50 bg-[#14202E]/95 px-4 py-2 text-xs text-[#F2F8FF] shadow-2xl">
+            <Check className="h-3.5 w-3.5 shrink-0 text-[#9CE6FF]" />
+            <span>{toastMessage}</span>
+          </div>
+        )}
+      </div>
+    );
+  }
+
   const activeSharedCard = sharedCardFromUrl
-    ? { payload: sharedCardFromUrl, customArtworkUrl: null as string | null }
+    ? {
+        payload: sharedCardFromUrl,
+        customArtworkUrl: null as string | null,
+        receipt: null as CardReceipt | null,
+      }
     : loadedShortCard;
 
   if (activeSharedCard && !dismissedUrlShare) {
@@ -326,6 +439,8 @@ export function App(): React.ReactElement {
         <UnboxCardView
           payload={activeSharedCard.payload}
           customArtworkUrl={activeSharedCard.customArtworkUrl}
+          cardId={sharedCardFromUrl ? null : shortCardId}
+          initialReceipt={activeSharedCard.receipt ?? null}
           onBackToStudio={() => {
             stopMusicBox();
             setDismissedUrlShare(true);
@@ -514,6 +629,7 @@ export function App(): React.ReactElement {
         }
         shareUrl = res.url;
         setPreparedShareUrl(res.url);
+        recordPreparedShare(res);
       }
       const result = await exportSharePoster(state, shareUrl);
       setExportResult(result);
@@ -564,6 +680,7 @@ export function App(): React.ReactElement {
       return false;
     }
     setPreparedShareUrl(res.url);
+    recordPreparedShare(res);
     return writeClipboardWithFallback(`${buildShareInvitationBody(state)}\n${res.url}`);
   };
 
@@ -579,6 +696,7 @@ export function App(): React.ReactElement {
       }
       shareUrl = res.url;
       setPreparedShareUrl(res.url);
+      recordPreparedShare(res);
     }
     if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
       try {
@@ -625,7 +743,7 @@ export function App(): React.ReactElement {
 
   const bundleExportLabel =
     bundleTab === 'redpacket'
-      ? '保存微信红包封面'
+      ? '保存节日分享海报'
       : bundleTab === 'avatar'
         ? state.avatarSubMode === 'avatar'
           ? '保存圣诞头像'
@@ -711,7 +829,7 @@ export function App(): React.ReactElement {
             </div>
           )}
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1">
             <button
               type="button"
               aria-label="飘一场雪"
@@ -720,10 +838,21 @@ export function App(): React.ReactElement {
                 primeMobileInteractiveMedia();
                 triggerSnowStorm();
               }}
-              className={`inline-flex h-8 w-8 items-center justify-center rounded-full border backdrop-blur-md transition active:scale-90 ${ui.iconBtnClass}`}
+              className={`inline-flex h-7 w-7 items-center justify-center rounded-full border backdrop-blur-md transition active:scale-90 ${ui.iconBtnClass}`}
             >
               <Snowflake className="h-3.5 w-3.5" />
             </button>
+
+            {sealPhase === 'idle' && sentCards.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setSentModalOpen(true)}
+                className={`inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-full border px-2 py-1 text-[10.5px] font-medium backdrop-blur-md transition active:scale-95 ${ui.glassPillInactive}`}
+              >
+                <PackageCheck className="h-3 w-3" />
+                <span>已寄 {sentCards.length}</span>
+              </button>
+            )}
 
             {sealPhase === 'idle' && (
               <button
@@ -732,7 +861,7 @@ export function App(): React.ReactElement {
                   setActiveSheet(null);
                   setUnboxPreviewOpen(true);
                 }}
-                className={`inline-flex cursor-pointer items-center gap-1 rounded-full border px-2.5 py-1.5 text-[11px] font-medium backdrop-blur-md transition ${ui.accentBadgeClass}`}
+                className={`inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-full border px-2 py-1 text-[10.5px] font-medium backdrop-blur-md transition ${ui.accentBadgeClass}`}
               >
                 <MailOpen className="h-3 w-3" />
                 拆礼预览
@@ -776,6 +905,24 @@ export function App(): React.ReactElement {
                     setActiveSheet('visual');
                   }}
                   onSwitchPreset={selectPresetWithAtmosphere}
+                  onQuickUploadPhoto={(uploadedDataUrl) => {
+                    setState((prev) => ({
+                      ...prev,
+                      artworkSource: 'upload',
+                      uploadedDataUrl,
+                      envelopeStyle: defaultEnvelopeForAtmosphere('market'),
+                    }));
+                    showToast('合照已装框，点下方「装扮」可调滤镜和贴纸');
+                  }}
+                  onRestorePresetArtwork={() =>
+                    setState((prev) => ({
+                      ...prev,
+                      artworkSource: 'preset',
+                      envelopeStyle: defaultEnvelopeForAtmosphere(
+                        getArtworkById(prev.presetId).atmosphere
+                      ),
+                    }))
+                  }
                   onSealComplete={() => {
                     setSealPhase('sent');
                     triggerSnowStorm();
@@ -796,12 +943,17 @@ export function App(): React.ReactElement {
                   atmosphere={atmosphere}
                   artworkUrl={artworkUrl}
                   cssFilter={getFilterById(state.filterId).cssFilter}
-                  canCopyLink={canEncodeShareLink(state) || Boolean(preparedShareUrl)}
+                  canCopyLink={
+                    canEncodeShareLink(state) ||
+                    state.artworkSource === 'upload' ||
+                    Boolean(preparedShareUrl)
+                  }
                   canNativeShare={
                     typeof navigator !== 'undefined' && typeof navigator.share === 'function'
                   }
                   exportingPoster={exportingPoster}
                   fallbackShareText={fallbackShareText}
+                  hasTrackStatus={sentCards.length > 0}
                   onArrivalGlow={() => triggerSnowStorm()}
                   onSendLetter={() => {
                     setSealPhase('sent');
@@ -810,6 +962,7 @@ export function App(): React.ReactElement {
                   onCopyShareLink={handleCopyShareLink}
                   onNativeShare={handleNativeShare}
                   onOpenUnboxPreview={() => setUnboxPreviewOpen(true)}
+                  onOpenTrack={() => setSentModalOpen(true)}
                   onExportSharePoster={() => {
                     void handleExportSharePoster();
                   }}
@@ -1000,7 +1153,7 @@ export function App(): React.ReactElement {
             <div className={`grid grid-cols-3 gap-1.5 rounded-2xl border p-1 ${ui.surfaceCardClass}`}>
               {(
                 [
-                  { id: 'redpacket', label: '红包封面', icon: WalletCards },
+                  { id: 'redpacket', label: '节日海报', icon: WalletCards },
                   { id: 'avatar', label: '头像壁纸', icon: UserCircle2 },
                   { id: 'merch', label: '实拍周边', icon: Gift },
                 ] as const
@@ -1139,6 +1292,26 @@ export function App(): React.ReactElement {
           onClose={() => setExportResult(null)}
         />
       </Suspense>
+
+      <SentCardsModal
+        open={sentModalOpen}
+        atmosphere={atmosphere}
+        records={sentCards}
+        onUpdateReceipt={(id, receipt) => {
+          setSentCards(updateSentCardReceipt(id, receipt));
+        }}
+        onCopyText={async (text, label) => {
+          try {
+            await navigator.clipboard.writeText(text);
+            showToast(label);
+            return true;
+          } catch {
+            showToast('复制失败，请长按手动复制');
+            return false;
+          }
+        }}
+        onClose={() => setSentModalOpen(false)}
+      />
     </div>
   );
 }

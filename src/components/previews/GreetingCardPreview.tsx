@@ -24,6 +24,8 @@ interface GreetingCardPreviewProps {
   onGenerateAI?: () => void;
   onOpenVisualEditor?: () => void;
   onSwitchPreset: (presetId: string) => void;
+  onQuickUploadPhoto?: (dataUrl: string) => void;
+  onRestorePresetArtwork?: () => void;
   onSealComplete?: () => void;
   onSendLetter?: () => void;
   onBookOpenStorm?: () => void;
@@ -46,6 +48,8 @@ export const GreetingCardPreview: React.FC<GreetingCardPreviewProps> = ({
   onGenerateAI,
   onOpenVisualEditor,
   onSwitchPreset,
+  onQuickUploadPhoto,
+  onRestorePresetArtwork,
   onBookOpenStorm,
 }) => {
   const [hasInteracted, setHasInteracted] = useState(false);
@@ -100,6 +104,7 @@ export const GreetingCardPreview: React.FC<GreetingCardPreviewProps> = ({
           editable={isEditingLetter}
           blessing={state.blessing}
           generating={generatingBlessing}
+          isCustomPhoto={state.artworkSource === 'upload'}
           onOpenCard={() => {
             setHasInteracted(true);
             playPageTurnSound();
@@ -114,6 +119,8 @@ export const GreetingCardPreview: React.FC<GreetingCardPreviewProps> = ({
           onGenerateAI={onGenerateAI}
           onOpenVisualEditor={onOpenVisualEditor}
           onStepPreset={stepPreset}
+          onQuickUploadPhoto={onQuickUploadPhoto}
+          onRestorePresetArtwork={onRestorePresetArtwork}
         />
 
         {!isBookOpen && (

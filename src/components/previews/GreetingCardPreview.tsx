@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { getArtworksForOccasion } from '../../data/artworks';
 import { ATMOSPHERE_UI } from '../../data/atmosphere';
+import { getOccasionPack } from '../../data/occasions';
 import type { AtmosphereId, BlessingState, StudioState, VoucherState } from '../../types/studio';
 import { playPageTurnSound } from '../../utils/musicBox';
 import { FoldableHolidayCard } from '../FoldableHolidayCard';
@@ -54,6 +55,7 @@ export const GreetingCardPreview: React.FC<GreetingCardPreviewProps> = ({
 }) => {
   const [hasInteracted, setHasInteracted] = useState(false);
   const ui = ATMOSPHERE_UI[atmosphere];
+  const pack = getOccasionPack(state.occasionId);
   const boxPosterUrl =
     state.occasionId === 'newyear'
       ? '/envelopes/box-newyear.jpg'
@@ -91,9 +93,9 @@ export const GreetingCardPreview: React.FC<GreetingCardPreviewProps> = ({
         {!isBookOpen && (
           <button
             type="button"
-            aria-label="上一款圣诞贺卡封面"
+            aria-label={`上一款${pack.name}封面`}
             onClick={() => stepPreset(-1)}
-            className={`absolute -left-1 top-[266px] z-30 flex h-7 w-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border shadow-md backdrop-blur-md transition active:scale-90 ${ui.iconBtnClass}`}
+            className={`absolute -left-1 top-[278px] z-30 flex h-7 w-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border shadow-md backdrop-blur-md transition active:scale-90 ${ui.iconBtnClass}`}
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
@@ -136,22 +138,27 @@ export const GreetingCardPreview: React.FC<GreetingCardPreviewProps> = ({
         {!isBookOpen && (
           <button
             type="button"
-            aria-label="下一款圣诞贺卡封面"
+            aria-label={`下一款${pack.name}封面`}
             onClick={() => stepPreset(1)}
-            className={`absolute -right-1 top-[266px] z-30 flex h-7 w-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border shadow-md backdrop-blur-md transition active:scale-90 ${ui.iconBtnClass}`}
+            className={`absolute -right-1 top-[278px] z-30 flex h-7 w-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border shadow-md backdrop-blur-md transition active:scale-90 ${ui.iconBtnClass}`}
           >
             <ChevronRight className="h-4 w-4" />
           </button>
         )}
 
-        <p
+        <div
           aria-hidden={isBookOpen || hasInteracted || hideHint}
-          className={`pointer-events-none absolute inset-x-0 top-[414px] text-center text-[11px] tracking-wide transition-opacity duration-300 ${
-            ui.mutedTextClass
-          } ${isBookOpen || hasInteracted || hideHint ? 'opacity-0' : 'opacity-80'}`}
+          className={`pointer-events-none absolute inset-x-0 top-[442px] flex justify-center transition-opacity duration-300 ${
+            isBookOpen || hasInteracted || hideHint ? 'opacity-0' : 'opacity-95'
+          }`}
         >
-          轻点封面翻开 · 装扮可传合照与选曲
-        </p>
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-medium tracking-wide backdrop-blur-md ${ui.surfaceCardClass} ${ui.subTextClass}`}
+          >
+            <span className="inline-block h-1.5 w-1.5 animate-ping rounded-full bg-current opacity-75" />
+            轻点封面翻开 · 装扮可传合照与选曲
+          </span>
+        </div>
       </div>
     </div>
   );

@@ -35,15 +35,18 @@ interface Flake {
   gold: boolean;
   tintIndex: number;
   burst: boolean;
+  ambient: boolean;
   life: number;
   maxLife: number;
 }
 
+const AMBIENT_COUNT = 18;
+
 /**
- * Restrained burst-only Canvas snowfall:
- * Completely calm/idle by default so the 3D card & stationery remain crisp and uncluttered.
- * Triggers a 5.2-second romantic snow + champagne stardust flurry only on emotional beats
- * (opening the card, breaking wax seal, double-tap, shake, or tapping the snow button).
+ * Dual-layer Canvas particles:
+ * 1. Calm always-on ambient breathing motes (~18 subtle snow/sparks/confetti) so frame 0 feels alive
+ *    without cluttering typography or straining mobile WebViews.
+ * 2. High-energy 5.2-second celebratory burst on emotional beats (card open, seal, double-tap, shake).
  */
 export const Snowfall: React.FC<SnowfallProps> = ({
   stormTrigger = null,
@@ -73,29 +76,56 @@ export const Snowfall: React.FC<SnowfallProps> = ({
       x?: number;
       y?: number;
       burst?: boolean;
+      ambient?: boolean;
       gold?: boolean;
       layer?: 0 | 1 | 2;
       spawnTop?: boolean;
     }
   ): Flake => {
-    const layer = options?.layer ?? ((Math.random() < 0.25 ? 2 : Math.random() < 0.58 ? 1 : 0) as 0 | 1 | 2);
-    const radiusByLayer = [2.0 + Math.random() * 1.4, 3.2 + Math.random() * 2.2, 5.4 + Math.random() * 3.2];
-    const speedByLayer = [0.7 + Math.random() * 0.5, 1.2 + Math.random() * 0.8, 1.8 + Math.random() * 1.1];
+    const isAmbient = Boolean(options?.ambient);
+    const layer =
+      options?.layer ??
+      ((isAmbient
+        ? Math.random() < 0.65
+          ? 0
+          : 1
+        : Math.random() < 0.25
+          ? 2
+          : Math.random() < 0.58
+            ? 1
+            : 0) as 0 | 1 | 2);
+    const radiusByLayer = isAmbient
+      ? [1.5 + Math.random() * 1.1, 2.4 + Math.random() * 1.3, 3.4 + Math.random() * 1.5]
+      : [2.0 + Math.random() * 1.4, 3.2 + Math.random() * 2.2, 5.4 + Math.random() * 3.2];
+    const speedByLayer = isAmbient
+      ? [0.28 + Math.random() * 0.26, 0.44 + Math.random() * 0.34, 0.65 + Math.random() * 0.4]
+      : [0.7 + Math.random() * 0.5, 1.2 + Math.random() * 0.8, 1.8 + Math.random() * 1.1];
     const angle = Math.random() * Math.PI * 2;
     const burstSpeed = 1.6 + Math.random() * 3.4;
 
     return {
       x: options?.x ?? Math.random() * w,
       y: options?.y ?? (options?.spawnTop ? -12 : Math.random() * h),
-      r: options?.gold ? 2.1 + Math.random() * 2.4 : radiusByLayer[layer],
-      vx: options?.burst ? Math.cos(angle) * burstSpeed : (Math.random() - 0.5) * 0.4,
+      r: options?.gold
+        ? isAmbient
+          ? 1.7 + Math.random() * 1.6
+          : 2.1 + Math.random() * 2.4
+        : radiusByLayer[layer],
+      vx: options?.burst ? Math.cos(angle) * burstSpeed : (Math.random() - 0.5) * (isAmbient ? 0.24 : 0.4),
       vy: options?.burst ? Math.sin(angle) * burstSpeed - 0.7 : speedByLayer[layer],
-      alpha: options?.gold ? 0.9 : 0.65 + Math.random() * 0.25,
+      alpha: isAmbient
+        ? options?.gold
+          ? 0.46 + Math.random() * 0.24
+          : 0.32 + Math.random() * 0.24
+        : options?.gold
+          ? 0.9
+          : 0.65 + Math.random() * 0.25,
       phase: Math.random() * Math.PI * 2,
       layer,
       gold: Boolean(options?.gold),
       tintIndex: Math.floor(Math.random() * CONFETTI_PALETTE.length),
       burst: Boolean(options?.burst),
+      ambient: isAmbient,
       life: 0,
       maxLife: options?.burst ? 95 + Math.random() * 45 : 220 + Math.random() * 120,
     };
@@ -196,6 +226,17 @@ export const Snowfall: React.FC<SnowfallProps> = ({
       return () => window.removeEventListener('resize', resize);
     }
 
+    if (flakesRef.current.length === 0) {
+      for (let i = 0; i < AMBIENT_COUNT; i += 1) {
+        flakesRef.current.push(
+          makeFlake(width, height, {
+            ambient: true,
+            gold: i % 3 === 0,
+          })
+        );
+      }
+    }
+
     let rafId = 0;
     const render = (now: number) => {
       const isStorm = now < stormUntilRef.current;
@@ -206,13 +247,26 @@ export const Snowfall: React.FC<SnowfallProps> = ({
 
       const list = flakesRef.current;
 
-      if (isStorm && list.length < 70) {
-        for (let i = 0; i < 2 && list.length < 70; i += 1) {
+      if (isStorm && list.length < 72) {
+        for (let i = 0; i < 2 && list.length < 72; i += 1) {
           list.push(
             makeFlake(width, height, {
               spawnTop: true,
               gold:
-                atmosphereRef.current === 'cafe' ? Math.random() < 0.45 : Math.random() < 0.28,
+                atmosphereRef.current === 'cafe' || atmosphereRef.current === 'newyear'
+                  ? Math.random() < 0.48
+                  : Math.random() < 0.3,
+            })
+          );
+        }
+      } else if (!isStorm) {
+        const ambientCount = list.reduce((acc, item) => acc + (item.ambient ? 1 : 0), 0);
+        if (ambientCount < AMBIENT_COUNT) {
+          list.push(
+            makeFlake(width, height, {
+              ambient: true,
+              spawnTop: true,
+              gold: Math.random() < 0.38,
             })
           );
         }
@@ -225,7 +279,7 @@ export const Snowfall: React.FC<SnowfallProps> = ({
       }
 
       ctx.clearRect(0, 0, width, height);
-      const windX = Math.sin(now * 0.0012) * 0.7 + 0.45;
+      const windX = Math.sin(now * 0.0012) * 0.55 + 0.32;
       const isCafe = atmosphereRef.current === 'cafe';
       const isAurora = atmosphereRef.current === 'aurora';
 
@@ -243,12 +297,15 @@ export const Snowfall: React.FC<SnowfallProps> = ({
             continue;
           }
         } else {
-          f.phase += 0.02;
-          f.x += f.vx + windX * (0.45 + f.layer * 0.4) + Math.sin(f.phase) * 0.28;
-          f.y += f.vy * 1.35;
+          f.phase += f.ambient ? 0.015 : 0.02;
+          f.x +=
+            f.vx +
+            windX * (f.ambient ? 0.28 : 0.45 + f.layer * 0.4) +
+            Math.sin(f.phase) * (f.ambient ? 0.18 : 0.28);
+          f.y += f.vy * (f.ambient ? 1.05 : 1.35);
 
           if (f.y > height + 16 || f.x < -30 || f.x > width + 30) {
-            if (isStorm) {
+            if (isStorm || f.ambient) {
               f.x = Math.random() * width;
               f.y = -12;
             } else {
@@ -260,7 +317,7 @@ export const Snowfall: React.FC<SnowfallProps> = ({
 
         const fadeOut = f.burst
           ? Math.max(0, 1 - f.life / f.maxLife)
-          : !isStorm
+          : !f.ambient && !isStorm
             ? Math.max(0, 1 - (now - stormUntilRef.current) / 1400)
             : 1;
 

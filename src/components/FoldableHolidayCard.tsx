@@ -1,10 +1,12 @@
 import React, { useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import {
+  Bell,
   Camera,
   Check,
   ChevronLeft,
   ChevronRight,
+  Crown,
   Gift,
   ImagePlus,
   Loader2,
@@ -13,7 +15,6 @@ import {
   RotateCcw,
   Sparkles,
 } from 'lucide-react';
-import { ATMOSPHERE_UI } from '../data/atmosphere';
 import { getFilterById } from '../data/filters';
 import { getOccasionPack, pickOccasionBlessing } from '../data/occasions';
 import { getStickerById } from '../data/stickers';
@@ -187,7 +188,7 @@ const WINDOW_FLAKES = [
   { left: '91%', delay: '1.9s', dur: '4.3s', size: 2.5 },
 ];
 
-const UPPER_HEIGHT = 252;
+const UPPER_HEIGHT = 272;
 const CREASE_TOP = UPPER_HEIGHT;
 const CARD_WIDTH = 340;
 const UNFOLD_TRANSITION = { duration: 1.18, ease: [0.22, 0.08, 0.2, 1] as const };
@@ -223,7 +224,6 @@ export const FoldableHolidayCard: React.FC<FoldableHolidayCardProps> = ({
   onQuickUploadPhoto,
   onRestorePresetArtwork,
 }) => {
-  const ui = ATMOSPHERE_UI[atmosphere];
   const theme = CARD_THEME[atmosphere];
   const pack = getOccasionPack(occasionId);
   const cssFilter = getFilterById(filterId).cssFilter;
@@ -256,7 +256,7 @@ export const FoldableHolidayCard: React.FC<FoldableHolidayCardProps> = ({
       ? 280
       : 244;
   const openTotalHeight = UPPER_HEIGHT + lowerHeight;
-  const closedOffsetY = mode === 'studio' ? -112 : -110;
+  const closedOffsetY = mode === 'studio' ? -130 : -114;
 
   const handleQuickPhotoFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -411,13 +411,19 @@ export const FoldableHolidayCard: React.FC<FoldableHolidayCardProps> = ({
           className="pointer-events-none absolute inset-x-0 top-1/2 h-[380px] -translate-y-1/2 blur-2xl"
         />
 
-        {/* Rigid Same-Width Top-Fold 3D Physical Card Assembly */}
+        {/* Rigid Same-Width Top-Fold 3D Physical Card Assembly (with smooth arrival entrance in studio) */}
         <motion.div
-          initial={false}
+          initial={mode === 'studio' ? { opacity: 0, y: 20, scale: 0.94 } : false}
           animate={{
+            opacity: 1,
+            scale: 1,
             y: isOpen ? 4 : closedOffsetY,
           }}
-          transition={UNFOLD_TRANSITION}
+          transition={
+            mode === 'studio' && !isOpen
+              ? { duration: 0.72, ease: [0.22, 1, 0.36, 1] }
+              : UNFOLD_TRANSITION
+          }
           style={{
             width: CARD_WIDTH,
             height: openTotalHeight,
@@ -764,13 +770,30 @@ export const FoldableHolidayCard: React.FC<FoldableHolidayCardProps> = ({
               </div>
             </motion.div>
 
+            {/* Angled Recessed Backing Envelope Layer peeking behind Closed Cover */}
+            <motion.div
+              aria-hidden="true"
+              initial={false}
+              animate={{
+                opacity: isOpen ? 0 : 0.9,
+                rotate: isOpen ? 0 : -3.4,
+                y: isOpen ? -8 : 7,
+              }}
+              transition={{ duration: 0.28, ease: 'easeOut' }}
+              style={{
+                top: CREASE_TOP,
+                height: UPPER_HEIGHT,
+              }}
+              className={`pointer-events-none absolute -inset-x-1.5 z-[15] rounded-[22px] border shadow-[0_22px_48px_rgba(4,8,18,0.42)] ${theme.stackBg} ${theme.paperBorder}`}
+            />
+
             {/* ================================================================= */}
             {/* HINGED UPPER COVER / PERMANENT UPPER PAGE (rotateX: 0 -> +174deg) */}
             {/* ================================================================= */}
             <motion.div
               role={!isOpen ? 'button' : undefined}
               tabIndex={!isOpen ? 0 : -1}
-              aria-label={!isOpen ? '翻开圣诞立体贺卡' : undefined}
+              aria-label={!isOpen ? `翻开${pack.name}` : undefined}
               onKeyDown={(e) => {
                 if (!isOpen && (e.key === 'Enter' || e.key === ' ')) {
                   e.preventDefault();
@@ -816,117 +839,159 @@ export const FoldableHolidayCard: React.FC<FoldableHolidayCardProps> = ({
                 className={`pointer-events-none absolute inset-x-1 -bottom-0.5 top-2 rounded-b-[20px] opacity-95 shadow-sm ${theme.stackBg}`}
               />
 
-              {/* FRONT FACE (Closed ~4:3 Top-Fold Cover) */}
+              {/* FRONT FACE (Closed ~5:4 Top-Fold Cover with Unobstructed Artwork + Tactile Cotton Nameplate) */}
               <div
                 style={{
                   backfaceVisibility: 'hidden',
                   WebkitBackfaceVisibility: 'hidden',
                   transform: 'translateZ(1px)',
                 }}
-                className={`absolute inset-0 overflow-hidden rounded-t-[10px] rounded-b-[20px] shadow-[0_24px_56px_rgba(4,8,18,0.58)] ring-1 select-none ${
+                className={`absolute inset-0 flex flex-col overflow-hidden rounded-t-[10px] rounded-b-[20px] shadow-[0_26px_58px_rgba(4,8,18,0.56)] ring-1 select-none ${
                   isOpen ? 'pointer-events-none' : 'pointer-events-auto'
                 } ${theme.coverRing} ${theme.coverBg}`}
               >
-                <img
-                  src={artworkUrl}
-                  alt="圣诞贺卡封面插画"
-                  draggable={false}
-                  style={{ filter: cssFilter }}
-                  className="h-full w-full select-none object-cover"
-                />
+                {/* Upper Artwork Stage (100% unobstructed illustration) */}
+                <div className="relative min-h-0 flex-1 overflow-hidden">
+                  <img
+                    src={artworkUrl}
+                    alt={`${pack.name}封面插画`}
+                    draggable={false}
+                    style={{ filter: cssFilter }}
+                    className="h-full w-full select-none object-cover"
+                  />
 
-                {stickers.map((st) => {
-                  const preset = getStickerById(st.presetId);
-                  if (!preset) return null;
-                  return (
-                    <img
-                      key={st.uid}
-                      src={preset.dataUrl}
-                      alt={preset.name}
-                      draggable={false}
-                      style={{
-                        left: `${st.x}%`,
-                        top: `${st.y}%`,
-                        transform: `translate(-50%, -50%) scale(${st.scale}) rotate(${st.rotation}deg)`,
-                      }}
-                      className="pointer-events-none absolute h-12 w-12 select-none object-contain drop-shadow-md"
-                    />
-                  );
-                })}
+                  {stickers.map((st) => {
+                    const preset = getStickerById(st.presetId);
+                    if (!preset) return null;
+                    return (
+                      <img
+                        key={st.uid}
+                        src={preset.dataUrl}
+                        alt={preset.name}
+                        draggable={false}
+                        style={{
+                          left: `${st.x}%`,
+                          top: `${st.y}%`,
+                          transform: `translate(-50%, -50%) scale(${st.scale}) rotate(${st.rotation}deg)`,
+                        }}
+                        className="pointer-events-none absolute h-12 w-12 select-none object-contain drop-shadow-md"
+                      />
+                    );
+                  })}
 
-                {/* Authentic top-fold horizontal crease highlight & shadow */}
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-0 top-0 h-2.5 bg-gradient-to-b from-white/30 via-black/15 to-transparent"
-                />
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-0 top-[1px] h-px bg-white/30"
-                />
-                <div
-                  aria-hidden="true"
-                  className={`pointer-events-none absolute inset-2 rounded-t-[7px] rounded-b-[14px] border ${theme.coverGold}`}
-                />
-                <div
-                  aria-hidden="true"
-                  style={{
-                    background: `radial-gradient(circle at ${tilt.gx}% ${tilt.gy}%, rgba(255,248,225,0.22) 0%, rgba(255,255,255,0) 60%)`,
-                  }}
-                  className="pointer-events-none absolute inset-0"
-                />
-                <div
-                  aria-hidden="true"
-                  className={`pointer-events-none absolute inset-0 bg-gradient-to-br ${theme.coverSheen}`}
-                />
-
-                <div className="pointer-events-none absolute inset-x-0 top-3 flex justify-center px-3">
-                  <span className="rounded-full border border-white/25 bg-black/38 px-3 py-0.5 text-[9px] font-semibold tracking-[0.22em] text-[#FFF4DC] backdrop-blur-md">
-                    {pack.coverStamp}
-                  </span>
-                </div>
-
-                {mode === 'studio' && !isOpen && onQuickUploadPhoto && (
+                  {/* Authentic top-fold horizontal crease highlight & gold recessed inner frame */}
                   <div
-                    onPointerDown={(e) => e.stopPropagation()}
-                    onPointerUp={(e) => e.stopPropagation()}
-                    onClick={(e) => e.stopPropagation()}
-                    className="pointer-events-auto absolute right-3 top-11 z-20 flex items-center gap-1"
-                  >
-                    {renderQuickUploadPills()}
-                  </div>
-                )}
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-0 top-0 h-2.5 bg-gradient-to-b from-white/30 via-black/15 to-transparent"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-0 top-[1px] h-px bg-white/30"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className={`pointer-events-none absolute inset-2 rounded-[10px] border ${theme.coverGold}`}
+                  />
+                  <div
+                    aria-hidden="true"
+                    style={{
+                      background: `radial-gradient(circle at ${tilt.gx}% ${tilt.gy}%, rgba(255,248,225,0.22) 0%, rgba(255,255,255,0) 60%)`,
+                    }}
+                    className="pointer-events-none absolute inset-0"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className={`pointer-events-none absolute inset-0 bg-gradient-to-br ${theme.coverSheen}`}
+                  />
 
-                <div className="pointer-events-none absolute inset-x-3.5 bottom-3 flex items-end justify-between gap-2 rounded-2xl border border-white/18 bg-black/42 px-3 py-2 text-white backdrop-blur-md">
-                  <div className="min-w-0">
-                    <p className="text-[8.5px] tracking-[0.2em] uppercase text-white/65">
-                      {pack.coverKeepsake}
-                    </p>
-                    <p className="font-display truncate text-sm font-semibold italic text-[#FFF7E6]">
-                      For {coverTo}
-                    </p>
+                  {/* Periodic Gentle Diagonal Gold Foil Shimmer Sweep */}
+                  <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+                    <div className="animate-foil-sweep h-full w-1/3 bg-gradient-to-r from-transparent via-white/35 to-transparent" />
                   </div>
-                  {cleanFrom && (
-                    <p
-                      className={`font-serif-cn shrink-0 text-[11px] font-medium opacity-90 ${ui.sealAccentTextClass}`}
+
+                  {/* Top-Left Swaying Metallic Festival Keepsake Charm */}
+                  <div
+                    aria-hidden="true"
+                    className="animate-charm-sway pointer-events-none absolute left-3 top-0 z-10 flex flex-col items-center"
+                  >
+                    <span
+                      className={`h-3.5 w-[2px] ${
+                        occasionId === 'newyear'
+                          ? 'bg-gradient-to-b from-[#F9DE96] to-[#D62828]'
+                          : occasionId === 'birthday'
+                            ? 'bg-gradient-to-b from-[#FFE6BA] to-[#E26886]'
+                            : 'bg-gradient-to-b from-[#F7DFAA] to-[#B8282E]'
+                      }`}
+                    />
+                    <span
+                      className={`flex h-6 w-6 items-center justify-center rounded-full border shadow-md ${
+                        occasionId === 'newyear'
+                          ? 'border-[#FFE699]/80 bg-gradient-to-br from-[#F9DC8E] to-[#C8862B] text-[#6B0D10]'
+                          : occasionId === 'birthday'
+                            ? 'border-[#FFF6EC]/85 bg-gradient-to-br from-[#FCE2EB] to-[#E27B96] text-[#FFFDF9]'
+                            : 'border-[#FFE8B4]/80 bg-gradient-to-br from-[#B8282E] to-[#7D1218] text-[#FFE8B4]'
+                      }`}
                     >
-                      — {cleanFrom}
-                    </p>
+                      {occasionId === 'newyear' ? (
+                        <span className="font-serif-cn text-[10px] font-bold leading-none">羊</span>
+                      ) : occasionId === 'birthday' ? (
+                        <Crown className="h-3 w-3" />
+                      ) : (
+                        <Bell className="h-3 w-3" />
+                      )}
+                    </span>
+                  </div>
+
+                  <div className="pointer-events-none absolute inset-x-0 top-3 flex justify-center px-3">
+                    <span className="rounded-full border border-white/25 bg-black/38 px-3 py-0.5 text-[9px] font-semibold tracking-[0.22em] text-[#FFF4DC] backdrop-blur-md">
+                      {pack.coverStamp}
+                    </span>
+                  </div>
+
+                  {mode === 'studio' && !isOpen && onQuickUploadPhoto && (
+                    <div
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onPointerUp={(e) => e.stopPropagation()}
+                      onClick={(e) => e.stopPropagation()}
+                      className="pointer-events-auto absolute right-3 top-10 z-20 flex items-center gap-1"
+                    >
+                      {renderQuickUploadPills()}
+                    </div>
                   )}
                 </div>
 
-                {/* Curled Bottom-Right Page Corner hinting upward flip */}
+                {/* Tactile Embossed Cotton-Paper Bottom Nameplate Strip (zero occlusion of artwork) */}
                 <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute bottom-0 right-0 h-8 w-8 overflow-hidden"
+                  className={`cotton-paper relative shrink-0 border-t px-4 py-2 pr-8 ${theme.paperBg} ${theme.paperBorder}`}
                 >
+                  <div className="flex items-end justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className={`text-[8px] font-semibold tracking-[0.22em] uppercase opacity-75 ${theme.mutedClass}`}>
+                        {pack.coverKeepsake}
+                      </p>
+                      <p className={`font-display truncate text-[15px] font-bold italic leading-tight ${theme.salutationClass}`}>
+                        For {coverTo}
+                      </p>
+                    </div>
+                    <p className={`font-display shrink-0 text-[11px] font-semibold italic opacity-85 ${theme.mutedClass}`}>
+                      {cleanFrom ? `— ${cleanFrom}` : pack.dateBadge}
+                    </p>
+                  </div>
+
+                  {/* Curled Bottom-Right Page Corner hinting upward flip */}
                   <div
-                    className="absolute bottom-0 right-0 h-8 w-8 bg-gradient-to-tl from-black/38 via-black/12 to-transparent"
-                    style={{ clipPath: 'polygon(100% 0, 100% 100%, 0 100%)' }}
-                  />
-                  <div
-                    className="absolute bottom-0 right-0 h-7 w-7 animate-pulse bg-gradient-to-br from-[#FFFDF7] via-[#F4E7CF] to-[#DEC599] shadow-[-2px_-2px_8px_rgba(0,0,0,0.35)]"
-                    style={{ clipPath: 'polygon(0 100%, 100% 0, 100% 100%)' }}
-                  />
+                    aria-hidden="true"
+                    className="pointer-events-none absolute bottom-0 right-0 h-7 w-7 overflow-hidden"
+                  >
+                    <div
+                      className="absolute bottom-0 right-0 h-7 w-7 bg-gradient-to-tl from-black/28 via-black/8 to-transparent"
+                      style={{ clipPath: 'polygon(100% 0, 100% 100%, 0 100%)' }}
+                    />
+                    <div
+                      className="absolute bottom-0 right-0 h-6 w-6 animate-pulse bg-gradient-to-br from-[#FFFDF7] via-[#F4E7CF] to-[#DEC599] shadow-[-2px_-2px_6px_rgba(0,0,0,0.22)]"
+                      style={{ clipPath: 'polygon(0 100%, 100% 0, 100% 100%)' }}
+                    />
+                  </div>
                 </div>
               </div>
 
@@ -953,7 +1018,7 @@ export const FoldableHolidayCard: React.FC<FoldableHolidayCardProps> = ({
                 >
                   <img
                     src={artworkUrl}
-                    alt="贺卡上页冬日雪景画窗"
+                    alt={`贺卡上页${pack.upperTitle}画窗`}
                     draggable={false}
                     style={{
                       filter: cssFilter,

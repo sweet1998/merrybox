@@ -127,6 +127,11 @@ export const FrostyWindowUnbox: React.FC<FrostyWindowUnboxProps> = ({
   const cleanFrom = fromName.trim();
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const sparkCanvasRef = useRef<HTMLCanvasElement>(null);
+  const wipeSparksRef = useRef<
+    Array<{ x: number; y: number; vx: number; vy: number; r: number; life: number; maxLife: number; color: string }>
+  >([]);
+  const sparkRafRef = useRef<number | null>(null);
   const wipingRef = useRef(false);
   const lastPtRef = useRef<{ x: number; y: number } | null>(null);
   const wipeGridRef = useRef<Uint8Array>(new Uint8Array(400));
@@ -154,6 +159,10 @@ export const FrostyWindowUnbox: React.FC<FrostyWindowUnboxProps> = ({
 
     canvas.width = w;
     canvas.height = h;
+    if (sparkCanvasRef.current) {
+      sparkCanvasRef.current.width = w;
+      sparkCanvasRef.current.height = h;
+    }
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
@@ -266,6 +275,90 @@ export const FrostyWindowUnbox: React.FC<FrostyWindowUnboxProps> = ({
         ctx.fill();
       });
     }
+    // 7. Translucent Dreamy Peep-Glow Window (thin center-upper mist gently so warm card light bleeds through at frame 0)
+    ctx.save();
+    ctx.globalCompositeOperation = 'destination-out';
+    const peekCx = w * 0.5;
+    const peekCy = h * 0.44;
+    const peekR = Math.min(w, 420) * 0.3;
+    const peekGrad = ctx.createRadialGradient(peekCx, peekCy, peekR * 0.08, peekCx, peekCy, peekR);
+    peekGrad.addColorStop(0, 'rgba(0, 0, 0, 0.58)');
+    peekGrad.addColorStop(0.55, 'rgba(0, 0, 0, 0.24)');
+    peekGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = peekGrad;
+    ctx.beginPath();
+    ctx.arc(peekCx, peekCy, peekR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  };
+
+  const stepWipeSparks = () => {
+    const sc = sparkCanvasRef.current;
+    if (!sc) {
+      sparkRafRef.current = null;
+      return;
+    }
+    const sctx = sc.getContext('2d');
+    if (!sctx) {
+      sparkRafRef.current = null;
+      return;
+    }
+    sctx.clearRect(0, 0, sc.width, sc.height);
+    const list = wipeSparksRef.current;
+    for (let i = list.length - 1; i >= 0; i -= 1) {
+      const p = list[i];
+      p.life += 1;
+      if (p.life >= p.maxLife) {
+        list.splice(i, 1);
+        continue;
+      }
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vy += 0.03;
+      const alpha = (1 - p.life / p.maxLife) * 0.92;
+      sctx.save();
+      sctx.globalAlpha = alpha;
+      sctx.fillStyle = p.color;
+      sctx.shadowColor = p.color;
+      sctx.shadowBlur = 8;
+      sctx.beginPath();
+      sctx.arc(p.x, p.y, p.r * (1 - (p.life / p.maxLife) * 0.35), 0, Math.PI * 2);
+      sctx.fill();
+      sctx.restore();
+    }
+    if (list.length > 0) {
+      sparkRafRef.current = requestAnimationFrame(stepWipeSparks);
+    } else {
+      sparkRafRef.current = null;
+    }
+  };
+
+  const spawnWipeSparks = (x: number, y: number) => {
+    const palette =
+      occasionId === 'newyear'
+        ? ['#FFF5C8', '#FFD068', '#FF9470']
+        : occasionId === 'birthday'
+          ? ['#FFF6EC', '#FFACBE', '#FFE292']
+          : ['#FFFFFF', '#DDF2FF', '#FFE6A4'];
+    const list = wipeSparksRef.current;
+    for (let i = 0; i < 3; i += 1) {
+      if (list.length > 48) list.shift();
+      const ang = Math.random() * Math.PI * 2;
+      const spd = 0.6 + Math.random() * 1.8;
+      list.push({
+        x: x + (Math.random() - 0.5) * 18,
+        y: y + (Math.random() - 0.5) * 18,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 0.4,
+        r: 1.6 + Math.random() * 2.1,
+        life: 0,
+        maxLife: 20 + Math.random() * 14,
+        color: palette[Math.floor(Math.random() * palette.length)],
+      });
+    }
+    if (sparkRafRef.current === null) {
+      sparkRafRef.current = requestAnimationFrame(stepWipeSparks);
+    }
   };
 
   useEffect(() => {
@@ -276,7 +369,13 @@ export const FrostyWindowUnbox: React.FC<FrostyWindowUnboxProps> = ({
       }
     };
     window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
+    return () => {
+      window.removeEventListener('resize', onResize);
+      if (sparkRafRef.current !== null) {
+        cancelAnimationFrame(sparkRafRef.current);
+        sparkRafRef.current = null;
+      }
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [atmosphere, occasionId]);
 
@@ -374,8 +473,9 @@ export const FrostyWindowUnbox: React.FC<FrostyWindowUnboxProps> = ({
       const t = i / steps;
       const px = prev.x + dx * t;
       const py = prev.y + dy * t;
-      eraseSoftCircle(ctx, px, py, 50);
-      markWipedCells(px, py, 50);
+      eraseSoftCircle(ctx, px, py, 52);
+      markWipedCells(px, py, 52);
+      if (i % 2 === 1) spawnWipeSparks(px, py);
     }
     lastPtRef.current = { x, y };
 
@@ -431,6 +531,32 @@ export const FrostyWindowUnbox: React.FC<FrostyWindowUnboxProps> = ({
         className={`h-full w-full ${isLocked ? 'cursor-default' : 'cursor-pointer'}`}
       />
 
+      {/* Real-time Wipe Sparkle Burst Canvas */}
+      <canvas
+        ref={sparkCanvasRef}
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 h-full w-full"
+      />
+
+      {/* Gentle Breathing Warmth Halo behind Peep-Glow Window before wiping */}
+      <motion.div
+        aria-hidden="true"
+        animate={{
+          opacity: startedWiping || dissolving ? 0 : [0.35, 0.72, 0.35],
+          scale: [0.96, 1.06, 0.96],
+        }}
+        transition={{ duration: 3.2, repeat: Infinity, ease: 'easeInOut' }}
+        style={{
+          background:
+            occasionId === 'newyear'
+              ? 'radial-gradient(circle, rgba(255,212,118,0.42) 0%, rgba(255,212,118,0) 68%)'
+              : occasionId === 'birthday'
+                ? 'radial-gradient(circle, rgba(255,196,216,0.44) 0%, rgba(255,196,216,0) 68%)'
+                : 'radial-gradient(circle, rgba(255,226,162,0.36) 0%, rgba(255,226,162,0) 68%)',
+        }}
+        className="pointer-events-none fixed left-1/2 top-[44%] h-64 w-64 -translate-x-1/2 -translate-y-1/2 rounded-full blur-2xl"
+      />
+
       {/* Minimal Floating Calligraphy Prompt (fades smoothly once user begins wiping) */}
       <div
         className={`pointer-events-none fixed inset-0 flex flex-col items-center justify-between px-6 py-10 transition-opacity duration-500 ${
@@ -438,13 +564,39 @@ export const FrostyWindowUnbox: React.FC<FrostyWindowUnboxProps> = ({
         }`}
       >
         <div className="mt-4 text-center">
-          <p className="text-[10.5px] font-semibold tracking-[0.28em] uppercase text-[#1A2B42]/70">
+          <p
+            className={`text-[10.5px] font-semibold tracking-[0.28em] uppercase ${
+              occasionId === 'newyear'
+                ? 'text-[#5C1216]/75'
+                : occasionId === 'birthday'
+                  ? 'text-[#6E263D]/75'
+                  : 'text-[#1A2B42]/70'
+            }`}
+          >
             {pack.unboxTopStamp}
           </p>
-          <h1 className="font-serif-cn mt-2 text-2xl font-bold tracking-wide text-[#132238] drop-shadow-[0_1px_10px_rgba(255,255,255,0.65)]">
+          <h1
+            className={`font-serif-cn mt-2 text-2xl font-bold tracking-wide drop-shadow-[0_1px_10px_rgba(255,255,255,0.65)] ${
+              occasionId === 'newyear'
+                ? 'text-[#44090C]'
+                : occasionId === 'birthday'
+                  ? 'text-[#52182C]'
+                  : 'text-[#132238]'
+            }`}
+          >
             {cleanFrom ? `来自 ${cleanFrom} 的${pack.unboxLetterNoun}` : pack.unboxHeadingSelf}
           </h1>
-          <p className="mt-1 text-sm font-medium text-[#1D324E]/80">致 {cleanTo}</p>
+          <p
+            className={`mt-1 text-sm font-medium ${
+              occasionId === 'newyear'
+                ? 'text-[#5E1418]/85'
+                : occasionId === 'birthday'
+                  ? 'text-[#6E263D]/85'
+                  : 'text-[#1D324E]/80'
+            }`}
+          >
+            致 {cleanTo}
+          </p>
         </div>
 
         {/* Center Animated Fingertip Wipe Hint OR Time-Lock Plaque */}

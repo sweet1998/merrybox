@@ -151,9 +151,46 @@ body {
   animation: sheet-up 0.26s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
+@keyframes foil-sweep {
+  0%,
+  58% {
+    transform: translateX(-140%) skewX(-18deg);
+    opacity: 0;
+  }
+  68% {
+    opacity: 0.55;
+  }
+  88%,
+  100% {
+    transform: translateX(220%) skewX(-18deg);
+    opacity: 0;
+  }
+}
+
+.animate-foil-sweep {
+  animation: foil-sweep 6.4s ease-in-out infinite;
+}
+
+@keyframes charm-sway {
+  0%,
+  100% {
+    transform: rotate(-3deg);
+  }
+  50% {
+    transform: rotate(3.5deg);
+  }
+}
+
+.animate-charm-sway {
+  transform-origin: top center;
+  animation: charm-sway 4.2s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-seal-pulse,
-  .animate-sheet-up {
+  .animate-sheet-up,
+  .animate-foil-sweep,
+  .animate-charm-sway {
     animation: none !important;
   }
 }

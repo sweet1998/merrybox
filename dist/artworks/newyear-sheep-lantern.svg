@@ -1,0 +1,384 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="960" viewBox="0 0 960 960">
+  <defs>
+    <radialGradient id="nySky" cx="50%" cy="38%" r="65%">
+      <stop offset="0%" stop-color="#8A1A22"/>
+      <stop offset="48%" stop-color="#4A0A12"/>
+      <stop offset="100%" stop-color="#200308"/>
+    </radialGradient>
+    <radialGradient id="moonGrad" cx="42%" cy="38%" r="60%">
+      <stop offset="0%" stop-color="#FFFDF0"/>
+      <stop offset="60%" stop-color="#FCE09A"/>
+      <stop offset="100%" stop-color="#E4A949"/>
+    </radialGradient>
+    <radialGradient id="moonHalo" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FFE69D" stop-opacity="0.62"/>
+      <stop offset="55%" stop-color="#F2A94B" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#F2A94B" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="lanternRed" cx="50%" cy="46%" r="55%">
+      <stop offset="0%" stop-color="#FF7F50"/>
+      <stop offset="45%" stop-color="#D92626"/>
+      <stop offset="100%" stop-color="#7D0E14"/>
+    </radialGradient>
+    <radialGradient id="lanternAura" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FFD476" stop-opacity="0.8"/>
+      <stop offset="100%" stop-color="#FF8C42" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="goldTrim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FCE29C"/>
+      <stop offset="50%" stop-color="#D8A03F"/>
+      <stop offset="100%" stop-color="#9A661B"/>
+    </linearGradient>
+    <linearGradient id="woolGrad" x1="0" y1="0" x2="0.4" y2="1">
+      <stop offset="0%" stop-color="#FFFDF8"/>
+      <stop offset="65%" stop-color="#F8EBD6"/>
+      <stop offset="100%" stop-color="#E5CCA8"/>
+    </linearGradient>
+    <linearGradient id="hornGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFF0B8"/>
+      <stop offset="55%" stop-color="#DFAA4D"/>
+      <stop offset="100%" stop-color="#9C661A"/>
+    </linearGradient>
+    <linearGradient id="hillBack" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#7D1920"/>
+      <stop offset="100%" stop-color="#4A0A10"/>
+    </linearGradient>
+    <linearGradient id="hillMid" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#F8E7C8"/>
+      <stop offset="100%" stop-color="#DFBE8F"/>
+    </linearGradient>
+    <linearGradient id="hillFront" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFF5E1"/>
+      <stop offset="100%" stop-color="#E9CB9C"/>
+    </linearGradient>
+    <linearGradient id="frameGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#7A131A"/>
+      <stop offset="50%" stop-color="#4D0A10"/>
+      <stop offset="100%" stop-color="#2D0509"/>
+    </linearGradient>
+    <filter id="paperShadow" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#1E0306" flood-opacity="0.42"/>
+    </filter>
+    <filter id="softShadow" x="-25%" y="-25%" width="150%" height="150%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#220408" flood-opacity="0.45"/>
+    </filter>
+    <clipPath id="innerWindow">
+      <rect x="46" y="46" width="868" height="868" rx="46"/>
+    </clipPath>
+  </defs>
+
+  <rect width="960" height="960" fill="url(#frameGrad)"/>
+
+  <g clip-path="url(#innerWindow)">
+    <rect x="46" y="46" width="868" height="868" fill="url(#nySky)"/>
+
+    <!-- Golden Harvest Moon & Halo -->
+    <circle cx="480" cy="316" r="240" fill="url(#moonHalo)"/>
+    <circle cx="480" cy="316" r="106" fill="url(#moonGrad)"/>
+    <circle cx="445" cy="285" r="22" fill="#FFFDF5" opacity="0.42"/>
+    <path d="M 225 181 Q 226.98 188.02 234 190 Q 226.98 191.98 225 199 Q 223.02 191.98 216 190 Q 223.02 188.02 225 181 Z" fill="#FFEAB5" opacity="0.85"/>
+<path d="M 312 139 Q 313.32 143.68 318 145 Q 313.32 146.32 312 151 Q 310.68 146.32 306 145 Q 310.68 143.68 312 139 Z" fill="#FFEAB5" opacity="0.7"/>
+<path d="M 660 155 Q 662.2 162.8 670 165 Q 662.2 167.2 660 175 Q 657.8 167.2 650 165 Q 657.8 162.8 660 155 Z" fill="#FFEAB5" opacity="0.85"/>
+<path d="M 735 213 Q 736.54 218.46 742 220 Q 736.54 221.54 735 227 Q 733.46 221.54 728 220 Q 733.46 218.46 735 213 Z" fill="#FFEAB5" opacity="0.75"/>
+<path d="M 410 123 Q 411.1 126.9 415 128 Q 411.1 129.1 410 133 Q 408.9 129.1 405 128 Q 408.9 126.9 410 123 Z" fill="#FFEAB5" opacity="0.65"/>
+<path d="M 568 127 Q 569.54 132.46 575 134 Q 569.54 135.54 568 141 Q 566.46 135.54 561 134 Q 566.46 132.46 568 127 Z" fill="#FFEAB5" opacity="0.72"/>
+<path d="M 265 290 Q 266.1 293.9 270 295 Q 266.1 296.1 265 300 Q 263.9 296.1 260 295 Q 263.9 293.9 265 290 Z" fill="#FFEAB5" opacity="0.6"/>
+<path d="M 705 309 Q 706.32 313.68 711 315 Q 706.32 316.32 705 321 Q 703.68 316.32 699 315 Q 703.68 313.68 705 309 Z" fill="#FFEAB5" opacity="0.65"/>
+
+    <!-- Layered Distant Crimson Hills & Pavilion Silhouette -->
+    <path d="M40 585 Q240 460 440 545 T920 520 L920 920 L40 920 Z" fill="url(#hillBack)" filter="url(#paperShadow)"/>
+    <!-- Traditional Pavilion Roof Silhouettes -->
+    <g fill="#5C0E16" stroke="#C99242" stroke-width="1.6" opacity="0.92">
+      <path d="M168 505 Q225 480 282 505 L268 518 L182 518 Z"/>
+      <rect x="194" y="518" width="62" height="44"/>
+      <rect x="208" y="528" width="12" height="18" rx="2" fill="#FFD97D" stroke="none" opacity="0.85"/>
+      <rect x="230" y="528" width="12" height="18" rx="2" fill="#FFD97D" stroke="none" opacity="0.85"/>
+
+      <path d="M675 495 Q738 468 802 495 L786 508 L692 508 Z"/>
+      <rect x="706" y="508" width="66" height="48"/>
+      <rect x="720" y="519" width="13" height="20" rx="2" fill="#FFD97D" stroke="none" opacity="0.85"/>
+      <rect x="744" y="519" width="13" height="20" rx="2" fill="#FFD97D" stroke="none" opacity="0.85"/>
+    </g>
+
+    <!-- Cream-Gold Layered Paper-Cut Hills -->
+    <path d="M40 648 Q260 562 495 628 T920 608 L920 920 L40 920 Z" fill="url(#hillMid)" filter="url(#paperShadow)"/>
+    <path d="M40 732 Q280 658 510 708 T920 692 L920 920 L40 920 Z" fill="url(#hillFront)" filter="url(#paperShadow)"/>
+
+    <!-- Subtle Golden Courtyard Floor Glow -->
+    <ellipse cx="480" cy="744" rx="240" ry="60" fill="#FFE6AC" opacity="0.35"/>
+
+    <!-- Hanging Glowing Palace Lanterns -->
+    
+    <g transform="translate(252,138) scale(0.92)" filter="url(#softShadow)">
+      <line x1="0" y1="-120" x2="0" y2="8" stroke="#E8BF6A" stroke-width="4"/>
+      <circle cx="0" cy="48" r="98" fill="url(#lanternAura)" opacity="0.65"/>
+      <rect x="-28" y="4" width="56" height="14" rx="5" fill="url(#goldTrim)"/>
+      <ellipse cx="0" cy="64" rx="54" ry="50" fill="url(#lanternRed)"/>
+      <ellipse cx="0" cy="64" rx="34" ry="49" fill="none" stroke="#F4C76E" stroke-width="2" opacity="0.72"/>
+      <ellipse cx="0" cy="64" rx="15" ry="49" fill="none" stroke="#F4C76E" stroke-width="1.6" opacity="0.65"/>
+      <ellipse cx="-16" cy="48" rx="12" ry="22" fill="#FFF2B8" opacity="0.22"/>
+      <rect x="-24" y="110" width="48" height="12" rx="4" fill="url(#goldTrim)"/>
+      <path d="M-12 122 L-16 178 M-4 122 L-5 186 M4 122 L5 186 M12 122 L16 178" stroke="#EFC268" stroke-width="2.6" stroke-linecap="round"/>
+      <circle cx="0" cy="126" r="6" fill="#D9362E" stroke="#F7D586" stroke-width="2"/>
+    </g>
+    
+    <g transform="translate(708,138) scale(0.92)" filter="url(#softShadow)">
+      <line x1="0" y1="-120" x2="0" y2="8" stroke="#E8BF6A" stroke-width="4"/>
+      <circle cx="0" cy="48" r="98" fill="url(#lanternAura)" opacity="0.65"/>
+      <rect x="-28" y="4" width="56" height="14" rx="5" fill="url(#goldTrim)"/>
+      <ellipse cx="0" cy="64" rx="54" ry="50" fill="url(#lanternRed)"/>
+      <ellipse cx="0" cy="64" rx="34" ry="49" fill="none" stroke="#F4C76E" stroke-width="2" opacity="0.72"/>
+      <ellipse cx="0" cy="64" rx="15" ry="49" fill="none" stroke="#F4C76E" stroke-width="1.6" opacity="0.65"/>
+      <ellipse cx="-16" cy="48" rx="12" ry="22" fill="#FFF2B8" opacity="0.22"/>
+      <rect x="-24" y="110" width="48" height="12" rx="4" fill="url(#goldTrim)"/>
+      <path d="M-12 122 L-16 178 M-4 122 L-5 186 M4 122 L5 186 M12 122 L16 178" stroke="#EFC268" stroke-width="2.6" stroke-linecap="round"/>
+      <circle cx="0" cy="126" r="6" fill="#D9362E" stroke="#F7D586" stroke-width="2"/>
+    </g>
+    
+    <g transform="translate(152,232) scale(0.62)" filter="url(#softShadow)">
+      <line x1="0" y1="-120" x2="0" y2="8" stroke="#E8BF6A" stroke-width="4"/>
+      <circle cx="0" cy="48" r="98" fill="url(#lanternAura)" opacity="0.65"/>
+      <rect x="-28" y="4" width="56" height="14" rx="5" fill="url(#goldTrim)"/>
+      <ellipse cx="0" cy="64" rx="54" ry="50" fill="url(#lanternRed)"/>
+      <ellipse cx="0" cy="64" rx="34" ry="49" fill="none" stroke="#F4C76E" stroke-width="2" opacity="0.72"/>
+      <ellipse cx="0" cy="64" rx="15" ry="49" fill="none" stroke="#F4C76E" stroke-width="1.6" opacity="0.65"/>
+      <ellipse cx="-16" cy="48" rx="12" ry="22" fill="#FFF2B8" opacity="0.22"/>
+      <rect x="-24" y="110" width="48" height="12" rx="4" fill="url(#goldTrim)"/>
+      <path d="M-12 122 L-16 178 M-4 122 L-5 186 M4 122 L5 186 M12 122 L16 178" stroke="#EFC268" stroke-width="2.6" stroke-linecap="round"/>
+      <circle cx="0" cy="126" r="6" fill="#D9362E" stroke="#F7D586" stroke-width="2"/>
+    </g>
+    
+    <g transform="translate(808,232) scale(0.62)" filter="url(#softShadow)">
+      <line x1="0" y1="-120" x2="0" y2="8" stroke="#E8BF6A" stroke-width="4"/>
+      <circle cx="0" cy="48" r="98" fill="url(#lanternAura)" opacity="0.65"/>
+      <rect x="-28" y="4" width="56" height="14" rx="5" fill="url(#goldTrim)"/>
+      <ellipse cx="0" cy="64" rx="54" ry="50" fill="url(#lanternRed)"/>
+      <ellipse cx="0" cy="64" rx="34" ry="49" fill="none" stroke="#F4C76E" stroke-width="2" opacity="0.72"/>
+      <ellipse cx="0" cy="64" rx="15" ry="49" fill="none" stroke="#F4C76E" stroke-width="1.6" opacity="0.65"/>
+      <ellipse cx="-16" cy="48" rx="12" ry="22" fill="#FFF2B8" opacity="0.22"/>
+      <rect x="-24" y="110" width="48" height="12" rx="4" fill="url(#goldTrim)"/>
+      <path d="M-12 122 L-16 178 M-4 122 L-5 186 M4 122 L5 186 M12 122 L16 178" stroke="#EFC268" stroke-width="2.6" stroke-linecap="round"/>
+      <circle cx="0" cy="126" r="6" fill="#D9362E" stroke="#F7D586" stroke-width="2"/>
+    </g>
+
+    <!-- Plum Blossom Branches -->
+    <path d="M40 160 Q140 185 205 220 Q255 245 305 215" fill="none" stroke="#3B1014" stroke-width="11" stroke-linecap="round"/>
+    <path d="M125 186 Q165 225 142 260" fill="none" stroke="#3B1014" stroke-width="6" stroke-linecap="round"/>
+    <path d="M920 155 Q815 182 745 222 Q695 245 660 208" fill="none" stroke="#3B1014" stroke-width="11" stroke-linecap="round"/>
+    <path d="M830 185 Q798 220 822 252" fill="none" stroke="#3B1014" stroke-width="6" stroke-linecap="round"/>
+    <circle cx="190.0" cy="180.1" r="12.5" fill="#F15E5B" opacity="0.95"/>
+<circle cx="204.2" cy="190.4" r="12.5" fill="#F15E5B" opacity="0.95"/>
+<circle cx="198.7" cy="207.0" r="12.5" fill="#F15E5B" opacity="0.95"/>
+<circle cx="181.3" cy="207.0" r="12.5" fill="#F15E5B" opacity="0.95"/>
+<circle cx="175.8" cy="190.4" r="12.5" fill="#F15E5B" opacity="0.95"/>
+<circle cx="190.0" cy="195.0" r="5.3" fill="#FFF2D6"/>
+<circle cx="195.1" cy="188.0" r="2.2" fill="#FFE484"/>
+<circle cx="198.2" cy="197.7" r="2.2" fill="#FFE484"/>
+<circle cx="190.0" cy="203.6" r="2.2" fill="#FFE484"/>
+<circle cx="181.8" cy="197.7" r="2.2" fill="#FFE484"/>
+<circle cx="184.9" cy="188.0" r="2.2" fill="#FFE484"/>
+<circle cx="245.0" cy="223.8" r="9.4" fill="#FA8B82" opacity="0.95"/>
+<circle cx="255.6" cy="231.6" r="9.4" fill="#FA8B82" opacity="0.95"/>
+<circle cx="251.6" cy="244.0" r="9.4" fill="#FA8B82" opacity="0.95"/>
+<circle cx="238.4" cy="244.0" r="9.4" fill="#FA8B82" opacity="0.95"/>
+<circle cx="234.4" cy="231.6" r="9.4" fill="#FA8B82" opacity="0.95"/>
+<circle cx="245.0" cy="235.0" r="4.0" fill="#FFF2D6"/>
+<circle cx="248.8" cy="229.8" r="1.6" fill="#FFE484"/>
+<circle cx="251.2" cy="237.0" r="1.6" fill="#FFE484"/>
+<circle cx="245.0" cy="241.5" r="1.6" fill="#FFE484"/>
+<circle cx="238.8" cy="237.0" r="1.6" fill="#FFE484"/>
+<circle cx="241.2" cy="229.8" r="1.6" fill="#FFE484"/>
+<circle cx="145.0" cy="240.1" r="8.3" fill="#E84A4A" opacity="0.95"/>
+<circle cx="154.4" cy="246.9" r="8.3" fill="#E84A4A" opacity="0.95"/>
+<circle cx="150.8" cy="258.0" r="8.3" fill="#E84A4A" opacity="0.95"/>
+<circle cx="139.2" cy="258.0" r="8.3" fill="#E84A4A" opacity="0.95"/>
+<circle cx="135.6" cy="246.9" r="8.3" fill="#E84A4A" opacity="0.95"/>
+<circle cx="145.0" cy="250.0" r="3.5" fill="#FFF2D6"/>
+<circle cx="148.4" cy="245.3" r="1.4" fill="#FFE484"/>
+<circle cx="150.5" cy="251.8" r="1.4" fill="#FFE484"/>
+<circle cx="145.0" cy="255.8" r="1.4" fill="#FFE484"/>
+<circle cx="139.5" cy="251.8" r="1.4" fill="#FFE484"/>
+<circle cx="141.6" cy="245.3" r="1.4" fill="#FFE484"/>
+<circle cx="288.0" cy="203.3" r="7.3" fill="#FFB6AD" opacity="0.95"/>
+<circle cx="296.3" cy="209.3" r="7.3" fill="#FFB6AD" opacity="0.95"/>
+<circle cx="293.1" cy="219.0" r="7.3" fill="#FFB6AD" opacity="0.95"/>
+<circle cx="282.9" cy="219.0" r="7.3" fill="#FFB6AD" opacity="0.95"/>
+<circle cx="279.7" cy="209.3" r="7.3" fill="#FFB6AD" opacity="0.95"/>
+<circle cx="288.0" cy="212.0" r="3.1" fill="#FFF2D6"/>
+<circle cx="291.0" cy="207.9" r="1.4" fill="#FFE484"/>
+<circle cx="292.8" cy="213.6" r="1.4" fill="#FFE484"/>
+<circle cx="288.0" cy="217.0" r="1.4" fill="#FFE484"/>
+<circle cx="283.2" cy="213.6" r="1.4" fill="#FFE484"/>
+<circle cx="285.0" cy="207.9" r="1.4" fill="#FFE484"/>
+<circle cx="772.0" cy="174.4" r="11.4" fill="#F15E5B" opacity="0.95"/>
+<circle cx="785.0" cy="183.8" r="11.4" fill="#F15E5B" opacity="0.95"/>
+<circle cx="780.0" cy="199.0" r="11.4" fill="#F15E5B" opacity="0.95"/>
+<circle cx="764.0" cy="199.0" r="11.4" fill="#F15E5B" opacity="0.95"/>
+<circle cx="759.0" cy="183.8" r="11.4" fill="#F15E5B" opacity="0.95"/>
+<circle cx="772.0" cy="188.0" r="4.8" fill="#FFF2D6"/>
+<circle cx="776.7" cy="181.6" r="2.0" fill="#FFE484"/>
+<circle cx="779.5" cy="190.4" r="2.0" fill="#FFE484"/>
+<circle cx="772.0" cy="195.9" r="2.0" fill="#FFE484"/>
+<circle cx="764.5" cy="190.4" r="2.0" fill="#FFE484"/>
+<circle cx="767.3" cy="181.6" r="2.0" fill="#FFE484"/>
+<circle cx="718.0" cy="219.5" r="8.8" fill="#FA8B82" opacity="0.95"/>
+<circle cx="728.0" cy="226.7" r="8.8" fill="#FA8B82" opacity="0.95"/>
+<circle cx="724.2" cy="238.5" r="8.8" fill="#FA8B82" opacity="0.95"/>
+<circle cx="711.8" cy="238.5" r="8.8" fill="#FA8B82" opacity="0.95"/>
+<circle cx="708.0" cy="226.7" r="8.8" fill="#FA8B82" opacity="0.95"/>
+<circle cx="718.0" cy="230.0" r="3.7" fill="#FFF2D6"/>
+<circle cx="721.6" cy="225.0" r="1.5" fill="#FFE484"/>
+<circle cx="723.8" cy="231.9" r="1.5" fill="#FFE484"/>
+<circle cx="718.0" cy="236.1" r="1.5" fill="#FFE484"/>
+<circle cx="712.2" cy="231.9" r="1.5" fill="#FFE484"/>
+<circle cx="714.4" cy="225.0" r="1.5" fill="#FFE484"/>
+<circle cx="815.0" cy="234.7" r="7.8" fill="#E84A4A" opacity="0.95"/>
+<circle cx="823.8" cy="241.1" r="7.8" fill="#E84A4A" opacity="0.95"/>
+<circle cx="820.5" cy="251.5" r="7.8" fill="#E84A4A" opacity="0.95"/>
+<circle cx="809.5" cy="251.5" r="7.8" fill="#E84A4A" opacity="0.95"/>
+<circle cx="806.2" cy="241.1" r="7.8" fill="#E84A4A" opacity="0.95"/>
+<circle cx="815.0" cy="244.0" r="3.3" fill="#FFF2D6"/>
+<circle cx="818.2" cy="239.6" r="1.4" fill="#FFE484"/>
+<circle cx="820.1" cy="245.7" r="1.4" fill="#FFE484"/>
+<circle cx="815.0" cy="249.4" r="1.4" fill="#FFE484"/>
+<circle cx="809.9" cy="245.7" r="1.4" fill="#FFE484"/>
+<circle cx="811.8" cy="239.6" r="1.4" fill="#FFE484"/>
+<circle cx="680.0" cy="196.9" r="6.8" fill="#FFB6AD" opacity="0.95"/>
+<circle cx="687.7" cy="202.5" r="6.8" fill="#FFB6AD" opacity="0.95"/>
+<circle cx="684.7" cy="211.5" r="6.8" fill="#FFB6AD" opacity="0.95"/>
+<circle cx="675.3" cy="211.5" r="6.8" fill="#FFB6AD" opacity="0.95"/>
+<circle cx="672.3" cy="202.5" r="6.8" fill="#FFB6AD" opacity="0.95"/>
+<circle cx="680.0" cy="205.0" r="2.9" fill="#FFF2D6"/>
+<circle cx="682.8" cy="201.2" r="1.4" fill="#FFE484"/>
+<circle cx="684.5" cy="206.4" r="1.4" fill="#FFE484"/>
+<circle cx="680.0" cy="209.7" r="1.4" fill="#FFE484"/>
+<circle cx="675.5" cy="206.4" r="1.4" fill="#FFE484"/>
+<circle cx="677.2" cy="201.2" r="1.4" fill="#FFE484"/>
+<circle cx="220.0" cy="669.5" r="8.8" fill="#F15E5B" opacity="0.95"/>
+<circle cx="230.0" cy="676.7" r="8.8" fill="#F15E5B" opacity="0.95"/>
+<circle cx="226.2" cy="688.5" r="8.8" fill="#F15E5B" opacity="0.95"/>
+<circle cx="213.8" cy="688.5" r="8.8" fill="#F15E5B" opacity="0.95"/>
+<circle cx="210.0" cy="676.7" r="8.8" fill="#F15E5B" opacity="0.95"/>
+<circle cx="220.0" cy="680.0" r="3.7" fill="#FFF2D6"/>
+<circle cx="223.6" cy="675.0" r="1.5" fill="#FFE484"/>
+<circle cx="225.8" cy="681.9" r="1.5" fill="#FFE484"/>
+<circle cx="220.0" cy="686.1" r="1.5" fill="#FFE484"/>
+<circle cx="214.2" cy="681.9" r="1.5" fill="#FFE484"/>
+<circle cx="216.4" cy="675.0" r="1.5" fill="#FFE484"/>
+<circle cx="748.0" cy="680.8" r="9.4" fill="#FA8B82" opacity="0.95"/>
+<circle cx="758.6" cy="688.6" r="9.4" fill="#FA8B82" opacity="0.95"/>
+<circle cx="754.6" cy="701.0" r="9.4" fill="#FA8B82" opacity="0.95"/>
+<circle cx="741.4" cy="701.0" r="9.4" fill="#FA8B82" opacity="0.95"/>
+<circle cx="737.4" cy="688.6" r="9.4" fill="#FA8B82" opacity="0.95"/>
+<circle cx="748.0" cy="692.0" r="4.0" fill="#FFF2D6"/>
+<circle cx="751.8" cy="686.8" r="1.6" fill="#FFE484"/>
+<circle cx="754.2" cy="694.0" r="1.6" fill="#FFE484"/>
+<circle cx="748.0" cy="698.5" r="1.6" fill="#FFE484"/>
+<circle cx="741.8" cy="694.0" r="1.6" fill="#FFE484"/>
+<circle cx="744.2" cy="686.8" r="1.6" fill="#FFE484"/>
+
+    <!-- HERO: Adorable Sculptural Ivory & Gold Lucky Sheep (2027 丁未吉羊) -->
+    <g transform="translate(480, 565)" filter="url(#softShadow)">
+      <!-- Ground Shadow -->
+      <ellipse cx="0" cy="158" rx="146" ry="26" fill="#9E6E3B" opacity="0.34"/>
+
+      <!-- Legs & Golden Hooves -->
+      <g>
+        <rect x="-86" y="76" width="26" height="72" rx="12" fill="#EBD5B7"/>
+        <rect x="-88" y="132" width="30" height="22" rx="8" fill="url(#hornGrad)"/>
+        <rect x="-32" y="84" width="26" height="72" rx="12" fill="#F4E2C8"/>
+        <rect x="-34" y="140" width="30" height="22" rx="8" fill="url(#hornGrad)"/>
+        <rect x="34" y="82" width="26" height="72" rx="12" fill="#EBD5B7"/>
+        <rect x="32" y="138" width="30" height="22" rx="8" fill="url(#hornGrad)"/>
+        <rect x="82" y="74" width="26" height="72" rx="12" fill="#F4E2C8"/>
+        <rect x="80" y="130" width="30" height="22" rx="8" fill="url(#hornGrad)"/>
+      </g>
+
+      <!-- Fluffy Tail -->
+      <circle cx="136" cy="22" r="28" fill="url(#woolGrad)"/>
+
+      <!-- Sculpted Cloud-Wool Body (Multi-Puff Paper Relief) -->
+      <g fill="url(#woolGrad)" stroke="#E3C496" stroke-width="2">
+        <circle cx="-68" cy="26" r="56"/>
+        <circle cx="-18" cy="48" r="64"/>
+        <circle cx="48" cy="44" r="62"/>
+        <circle cx="96" cy="18" r="52"/>
+        <circle cx="62" cy="-24" r="54"/>
+        <circle cx="6" cy="-34" r="58"/>
+        <circle cx="-54" cy="-22" r="52"/>
+        <ellipse cx="14" cy="12" rx="108" ry="74" stroke="none"/>
+      </g>
+
+      <!-- Delicate Gold Auspicious Swirl Patterns on Fleece -->
+      <g fill="none" stroke="#DFAC52" stroke-width="3" stroke-linecap="round" opacity="0.65">
+        <path d="M18 -4 C28 -18 48 -14 48 0 C48 12 34 18 26 10"/>
+        <path d="M68 22 C78 10 96 14 94 26 C92 36 80 38 74 32"/>
+        <path d="M-12 30 C-4 20 12 22 12 34 C12 44 0 46 -6 40"/>
+      </g>
+
+      <!-- Festive Crimson-Gold Brocade Collar & Golden Bell -->
+      <path d="M-126 16 Q-78 58 -24 22" fill="none" stroke="#C92228" stroke-width="18" stroke-linecap="round"/>
+      <path d="M-124 16 Q-78 56 -26 22" fill="none" stroke="#F8D88A" stroke-width="3" stroke-dasharray="7 7" stroke-linecap="round"/>
+      <circle cx="-76" cy="48" r="15" fill="url(#hornGrad)" stroke="#9A6118" stroke-width="2"/>
+      <circle cx="-80" cy="44" r="4" fill="#FFF8DC" opacity="0.8"/>
+      <line x1="-84" y1="53" x2="-68" y2="53" stroke="#8C5312" stroke-width="2.5" stroke-linecap="round"/>
+
+      <!-- Sheep Head Assembly (Left-facing adorable portrait) -->
+      <g transform="translate(-88, -36)">
+        <!-- Drooping Ears -->
+        <ellipse cx="-60" cy="2" rx="28" ry="15" transform="rotate(-24 -60 2)" fill="#F7E5CB" stroke="#DFBE92" stroke-width="2"/>
+        <ellipse cx="-58" cy="4" rx="17" ry="8" transform="rotate(-24 -58 4)" fill="#F2B4AE" opacity="0.72"/>
+        <ellipse cx="56" cy="4" rx="28" ry="15" transform="rotate(24 56 4)" fill="#F7E5CB" stroke="#DFBE92" stroke-width="2"/>
+        <ellipse cx="54" cy="6" rx="17" ry="8" transform="rotate(24 54 6)" fill="#F2B4AE" opacity="0.72"/>
+
+        <!-- Curled Golden Ram Horns -->
+        <path d="M-26 -42 C-66 -74 -102 -36 -80 0 C-66 20 -42 12 -46 -4 C-48 -14 -60 -14 -62 -6"
+              fill="none" stroke="url(#hornGrad)" stroke-width="19" stroke-linecap="round"/>
+        <path d="M-28 -44 C-62 -70 -94 -36 -76 -4"
+              fill="none" stroke="#FFF4C8" stroke-width="4" stroke-linecap="round" opacity="0.65"/>
+
+        <path d="M26 -42 C66 -74 102 -36 80 0 C66 20 42 12 46 -4 C48 -14 60 -14 62 -6"
+              fill="none" stroke="url(#hornGrad)" stroke-width="19" stroke-linecap="round"/>
+        <path d="M28 -44 C62 -70 94 -36 76 -4"
+              fill="none" stroke="#FFF4C8" stroke-width="4" stroke-linecap="round" opacity="0.65"/>
+
+        <!-- Warm Cream Face -->
+        <ellipse cx="0" cy="14" rx="54" ry="52" fill="#FFF7EB" stroke="#E5C89E" stroke-width="2"/>
+
+        <!-- Fluffy Forehead Wool Tuft -->
+        <g fill="url(#woolGrad)">
+          <circle cx="-24" cy="-32" r="24"/>
+          <circle cx="0" cy="-42" r="28"/>
+          <circle cx="24" cy="-32" r="24"/>
+        </g>
+
+        <!-- Glossy Expressive Eyes -->
+        <circle cx="-20" cy="8" r="7.5" fill="#321B14"/>
+        <circle cx="-22.5" cy="5.5" r="2.8" fill="#FFFFFF"/>
+        <circle cx="-17.5" cy="11" r="1.3" fill="#FFFFFF" opacity="0.8"/>
+
+        <circle cx="20" cy="8" r="7.5" fill="#321B14"/>
+        <circle cx="17.5" cy="5.5" r="2.8" fill="#FFFFFF"/>
+        <circle cx="22.5" cy="11" r="1.3" fill="#FFFFFF" opacity="0.8"/>
+
+        <!-- Rosy Blush Cheeks -->
+        <ellipse cx="-32" cy="24" rx="12" ry="7" fill="#F69B94" opacity="0.52"/>
+        <ellipse cx="32" cy="24" rx="12" ry="7" fill="#F69B94" opacity="0.52"/>
+
+        <!-- Cute Nose & Warm Smile -->
+        <path d="M-7 22 Q0 18 7 22 Q0 30 -7 22 Z" fill="#D9837C"/>
+        <path d="M0 28 L0 36 M-11 35 Q0 43 11 35" fill="none" stroke="#7A4438" stroke-width="2.6" stroke-linecap="round"/>
+      </g>
+    </g>
+
+    <!-- Foreground Floating Golden Sparkles -->
+    <path d="M 178 754 Q 180.42 762.58 189 765 Q 180.42 767.42 178 776 Q 175.58 767.42 167 765 Q 175.58 762.58 178 754 Z" fill="#FFE699" opacity="0.85"/>
+    <path d="M 790 732 Q 792.86 742.14 803 745 Q 792.86 747.86 790 758 Q 787.14 747.86 777 745 Q 787.14 742.14 790 732 Z" fill="#FFE699" opacity="0.9"/>
+    <path d="M 345 810 Q 346.76 816.24 353 818 Q 346.76 819.76 345 826 Q 343.24 819.76 337 818 Q 343.24 816.24 345 810 Z" fill="#FFF4C8" opacity="0.78"/>
+    <path d="M 632 801 Q 633.98 808.02 641 810 Q 633.98 811.98 632 819 Q 630.02 811.98 623 810 Q 630.02 808.02 632 801 Z" fill="#FFE699" opacity="0.8"/>
+  </g>
+
+  <!-- Recessed 3D Shadowbox Paper-Cut Window Rim -->
+  <rect x="46" y="46" width="868" height="868" rx="46" fill="none" stroke="#EBC372" stroke-width="4" opacity="0.72"/>
+  <rect x="30" y="30" width="900" height="900" rx="54" fill="none" stroke="#FCE5A8" stroke-width="1.8" opacity="0.38"/>
+</svg>

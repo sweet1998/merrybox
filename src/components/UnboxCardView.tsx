@@ -300,13 +300,23 @@ export const UnboxCardView: React.FC<UnboxCardViewProps> = ({
               stopMusicBox();
               onBackToStudio();
             }}
-            className={`-ml-2 inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-2 text-xs font-medium opacity-85 transition hover:opacity-100 active:scale-95 ${ui.mutedTextClass}`}
+            className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold transition active:scale-95 ${
+              !windowRevealed
+                ? 'border border-black/12 bg-white/70 text-[#231B18] shadow-sm backdrop-blur-md hover:bg-white/90'
+                : `-ml-2 opacity-85 hover:opacity-100 ${ui.mutedTextClass}`
+            }`}
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             返回工坊
           </button>
         ) : (
-          <span className={`font-display text-xs tracking-[0.22em] ${ui.sealAccentTextClass}`}>
+          <span
+            className={`font-display text-xs tracking-[0.22em] ${
+              !windowRevealed
+                ? 'rounded-full border border-black/10 bg-white/60 px-2.5 py-1 text-[#231B18]/85 backdrop-blur-md'
+                : ui.sealAccentTextClass
+            }`}
+          >
             MERRYBOX
           </span>
         )}

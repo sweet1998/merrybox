@@ -257,7 +257,7 @@ export const OCCASION_PACKS: Record<OccasionId, OccasionPack> = {
   newyear: {
     id: 'newyear',
     shortName: '羊年',
-    name: '2027 羊年新年',
+    name: '2027 羊年礼盒',
     brandSubtitle: '2027 羊年礼盒',
     coverStamp: 'YEAR OF THE SHEEP · 2027',
     coverKeepsake: '2027 Auspicious Sheep',
@@ -290,7 +290,7 @@ export const OCCASION_PACKS: Record<OccasionId, OccasionPack> = {
   birthday: {
     id: 'birthday',
     shortName: '生日',
-    name: '生日惊喜',
+    name: '生日惊喜礼盒',
     brandSubtitle: '生日限定礼盒',
     coverStamp: 'HAPPY BIRTHDAY · WISH',
     coverKeepsake: 'Birthday Keepsake',

@@ -66,7 +66,11 @@ export const GreetingCardPreview: React.FC<GreetingCardPreviewProps> = ({
   useEffect(() => {
     const img = new Image();
     img.src = boxPosterUrl;
-  }, [boxPosterUrl]);
+    getArtworksForOccasion(state.occasionId).forEach((art) => {
+      const preload = new Image();
+      preload.src = art.dataUrl;
+    });
+  }, [boxPosterUrl, state.occasionId]);
 
   const stepPreset = (dir: -1 | 1) => {
     setHasInteracted(true);

@@ -312,7 +312,7 @@ export const SealEnvelopeModal: React.FC<SealEnvelopeModalProps> = ({
             {hasTo ? `写给 ${displayTo} 的${pack.name}已备好` : `你的${pack.name}已备好`}
           </h2>
           <p className={`mt-2 text-xs leading-relaxed ${ui.subTextClass}`}>
-            发给{hasTo ? ` ${displayTo}` : '好友'}，{pack.unboxWipeHint}即可展开你的专属礼盒
+            发给{hasTo ? ` ${displayTo}` : '好友'}，TA {pack.unboxWipeHint}即可展开专属礼盒
           </p>
 
           <button

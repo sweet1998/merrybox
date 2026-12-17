@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { ARTWORK_PRESETS } from '../../data/artworks';
+import { getArtworksForOccasion } from '../../data/artworks';
 import { ATMOSPHERE_UI } from '../../data/atmosphere';
 import type { AtmosphereId, BlessingState, StudioState, VoucherState } from '../../types/studio';
 import { playPageTurnSound } from '../../utils/musicBox';
@@ -55,9 +55,13 @@ export const GreetingCardPreview: React.FC<GreetingCardPreviewProps> = ({
   const [hasInteracted, setHasInteracted] = useState(false);
   const ui = ATMOSPHERE_UI[atmosphere];
   const boxPosterUrl =
-    atmosphere === 'aurora'
-      ? '/envelopes/unbox-aurora-poster.jpg'
-      : '/envelopes/unbox-warm-poster.jpg';
+    state.occasionId === 'newyear'
+      ? '/envelopes/box-newyear.jpg'
+      : state.occasionId === 'birthday'
+        ? '/envelopes/box-birthday.svg'
+        : atmosphere === 'aurora'
+          ? '/envelopes/unbox-aurora-poster.jpg'
+          : '/envelopes/unbox-warm-poster.jpg';
 
   useEffect(() => {
     const img = new Image();
@@ -66,10 +70,11 @@ export const GreetingCardPreview: React.FC<GreetingCardPreviewProps> = ({
 
   const stepPreset = (dir: -1 | 1) => {
     setHasInteracted(true);
-    const idx = ARTWORK_PRESETS.findIndex((a) => a.id === state.presetId);
+    const list = getArtworksForOccasion(state.occasionId);
+    const idx = list.findIndex((a) => a.id === state.presetId);
     const baseIdx = idx >= 0 ? idx : 0;
-    const nextIdx = (baseIdx + dir + ARTWORK_PRESETS.length) % ARTWORK_PRESETS.length;
-    onSwitchPreset(ARTWORK_PRESETS[nextIdx].id);
+    const nextIdx = (baseIdx + dir + list.length) % list.length;
+    onSwitchPreset(list[nextIdx].id);
   };
 
   if (sealPhase !== 'idle') {

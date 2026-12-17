@@ -43,7 +43,15 @@ const ENVELOPE_IDS: EnvelopeStyleId[] = [
   'burgundy-velvet',
 ];
 const WAX_SEAL_IDS: WaxSealId[] = ['heart', 'tree', 'star'];
-const MUSIC_TRACK_IDS: MusicTrackId[] = ['wish', 'jingle', 'silent', 'none', 'newyear', 'birthday'];
+const MUSIC_TRACK_IDS: MusicTrackId[] = [
+  'wish',
+  'jingle',
+  'silent',
+  'none',
+  'newyear',
+  'birthday',
+  'spring',
+];
 const TIME_LOCK_IDS: TimeLockId[] = ['none', 'eve', 'christmas'];
 const OCCASION_IDS: OccasionId[] = ['christmas', 'newyear', 'birthday'];
 const SHORT_PATH_RE = /^\/c\/([A-Za-z0-9_-]{4,16})\/?$/;
@@ -192,7 +200,9 @@ function encodeCompactPayload(payload: SharedCardPayload): string {
     voucherToken = vIdx >= 0 ? vIdx + 1 : [payload.voucher.title, payload.voucher.detail];
   }
 
-  const defaultEnv = defaultEnvelopeForAtmosphere(resolveAtmosphere('preset', payload.presetId));
+  const defaultEnv = defaultEnvelopeForAtmosphere(
+    resolveAtmosphere('preset', payload.presetId, payload.occasionId)
+  );
   const templateIdx = Math.max(0, TEMPLATE_IDS.indexOf(payload.cardTemplate));
   const filterIdx = Math.max(0, FILTER_IDS.indexOf(payload.filterId));
   const envIdx =
@@ -290,7 +300,9 @@ function decodeCompactPayload(raw: string): SharedCardPayload | null {
     const rawStickers = Array.isArray(tuple[11]) ? tuple[11] : [];
     const occasionIdx = typeof tuple[12] === 'number' ? tuple[12] : 0;
 
-    const defaultEnv = defaultEnvelopeForAtmosphere(resolveAtmosphere('preset', presetId));
+    const defaultEnv = defaultEnvelopeForAtmosphere(
+      resolveAtmosphere('preset', presetId, OCCASION_IDS[occasionIdx] ?? 'christmas')
+    );
     const envelopeStyle =
       envCode === 0 ? defaultEnv : (ENVELOPE_IDS[envCode - 1] ?? defaultEnv);
 

@@ -99,7 +99,8 @@ export const UnboxCardView: React.FC<UnboxCardViewProps> = ({
   const occasionId = payload.occasionId ?? 'christmas';
   const pack = getOccasionPack(occasionId);
   const resolvedAtmo =
-    atmosphere ?? resolveAtmosphere(customArtworkUrl ? 'upload' : 'preset', payload.presetId);
+    atmosphere ??
+    resolveAtmosphere(customArtworkUrl ? 'upload' : 'preset', payload.presetId, occasionId);
   const ui = ATMOSPHERE_UI[resolvedAtmo];
   const targetMs = getOccasionTimeLockTargetMs(occasionId, payload.timeLock);
   const remainingMs = targetMs ? Math.max(0, targetMs - nowMs) : 0;
@@ -119,7 +120,7 @@ export const UnboxCardView: React.FC<UnboxCardViewProps> = ({
       document.title = prevTitle;
       window.removeEventListener('pointerdown', onFirstGesture);
     };
-  }, [toLabel]);
+  }, [toLabel, pack.name]);
 
   useEffect(() => {
     if (!targetMs || remainingMs <= 0) return;
@@ -405,6 +406,7 @@ export const UnboxCardView: React.FC<UnboxCardViewProps> = ({
                 artworkUrl={artworkUrl}
                 filterId={payload.filterId}
                 atmosphere={resolvedAtmo}
+                occasionId={occasionId}
                 mode="unbox"
                 fromName={payload.fromName}
                 exportingItem={exportingMerch}

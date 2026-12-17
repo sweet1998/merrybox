@@ -81,6 +81,26 @@ body {
     linear-gradient(180deg, #1d1014 0%, #11090c 100%);
 }
 
+/* 5. 2027 Year of the Sheep Imperial Vermilion & Gold */
+.stage-newyear {
+  background-color: #3a0b0e;
+  background-image:
+    radial-gradient(ellipse 90% 46% at 50% 10%, rgba(255, 198, 92, 0.3) 0%, transparent 60%),
+    radial-gradient(circle at 18% 28%, rgba(214, 48, 38, 0.36) 0%, transparent 50%),
+    radial-gradient(circle at 84% 78%, rgba(246, 178, 72, 0.24) 0%, transparent 52%),
+    linear-gradient(180deg, #4b0f13 0%, #2c0709 58%, #1e0507 100%);
+}
+
+/* 6. Dreamy Birthday Blush Buttercream & Candlelight */
+.stage-birthday {
+  background-color: #fff3ec;
+  background-image:
+    radial-gradient(circle at 20% 14%, rgba(255, 214, 224, 0.62) 0%, transparent 52%),
+    radial-gradient(circle at 82% 22%, rgba(255, 226, 172, 0.52) 0%, transparent 50%),
+    radial-gradient(circle at 72% 86%, rgba(245, 190, 210, 0.4) 0%, transparent 54%),
+    linear-gradient(180deg, #fff6f1 0%, #fde7dc 58%, #f9dcd0 100%);
+}
+
 /* Cold-pressed cotton paper micro-grain texture */
 .cotton-paper {
   background-color: #faf5ec;

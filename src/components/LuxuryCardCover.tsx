@@ -50,6 +50,18 @@ const COVER_FRAME_STYLES: Record<
     goldAccent: 'border-[#EAC17B]/50 text-[#FCEFD8]',
     edgeSheen: 'from-[#FFD99C]/22 via-transparent to-black/40',
   },
+  newyear: {
+    cardRing: 'ring-[#F2C76E]/58 bg-[#4E090D]',
+    stackBg: 'bg-[#F8E7C8]',
+    goldAccent: 'border-[#F5CF7B]/58 text-[#FFF4D2]',
+    edgeSheen: 'from-[#FFE4A0]/26 via-transparent to-black/38',
+  },
+  birthday: {
+    cardRing: 'ring-[#F2A7BA]/58 bg-[#6F2D43]',
+    stackBg: 'bg-[#FBEAEF]',
+    goldAccent: 'border-[#F8D0DC]/60 text-[#FFF8FA]',
+    edgeSheen: 'from-[#FFF3E2]/28 via-transparent to-[#4A1728]/30',
+  },
 };
 
 export const LuxuryCardCover: React.FC<LuxuryCardCoverProps> = ({

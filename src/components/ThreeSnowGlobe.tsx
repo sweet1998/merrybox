@@ -94,6 +94,32 @@ const GLOBE_THEMES: Record<AtmosphereId, GlobeThemeConfig> = {
     starLitColor: '#FFE394',
     starIdleColor: '#F4D59B',
   },
+  newyear: {
+    pedestalColor: '#5A0E12',
+    trimColor: '#F4C972',
+    plaqueBg: '#340609',
+    plaqueText: '#FFF0C2',
+    rimTint: [1.0, 0.88, 0.64],
+    innerLightColor: '#FFD684',
+    keyLightColor: '#FFF4DC',
+    rimLightColor: '#FFAC5A',
+    bokehColors: ['#FFD476', '#E84A3E', '#FFF0C2'],
+    starLitColor: '#FFE694',
+    starIdleColor: '#F8DA9C',
+  },
+  birthday: {
+    pedestalColor: '#7D354C',
+    trimColor: '#F6C6D4',
+    plaqueBg: '#4E1D2D',
+    plaqueText: '#FFF3F6',
+    rimTint: [1.0, 0.89, 0.92],
+    innerLightColor: '#FFD8E2',
+    keyLightColor: '#FFF9F5',
+    rimLightColor: '#F7A8BE',
+    bokehColors: ['#F7A8BE', '#FFE4A4', '#FFF2F6'],
+    starLitColor: '#FFE6A4',
+    starIdleColor: '#FAD4DF',
+  },
 };
 
 const GLASS_VERTEX_SHADER = `
@@ -226,6 +252,8 @@ function createUnderLetterCanvas(atmosphere: AtmosphereId): HTMLCanvasElement {
     cafe: { paper: '#FFF7EC', edge: '#DFC9A8', gold: '#BC8D48' },
     market: { paper: '#FAF3E3', edge: '#D4C198', gold: '#BA9245' },
     velvet: { paper: '#FBF1E6', edge: '#DFC1A6', gold: '#C69B4E' },
+    newyear: { paper: '#FFFBF0', edge: '#E6C68E', gold: '#D8A24A' },
+    birthday: { paper: '#FFFAFB', edge: '#ECC8D2', gold: '#E095A8' },
   };
   const pal = palettes[atmosphere];
 

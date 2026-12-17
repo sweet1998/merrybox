@@ -1,6 +1,7 @@
 import QRCode from 'qrcode';
 import { getArtworkById } from '../data/artworks';
 import { resolveAtmosphere } from '../data/atmosphere';
+import { getOccasionPack } from '../data/occasions';
 import { MOCKUP_SPECS } from '../components/previews/MerchMockupPreview';
 import type { ExportResult, StudioState } from '../types/studio';
 import {
@@ -96,7 +97,9 @@ function drawNoelPostmark(
   cx: number,
   cy: number,
   r: number,
-  color: string
+  color: string,
+  topText = 'NOEL',
+  bottomText = '12.25'
 ): void {
   ctx.save();
   ctx.translate(cx, cy);
@@ -115,9 +118,9 @@ function drawNoelPostmark(
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.font = `700 ${Math.round(r * 0.31)}px ${SANS_FONT}`;
-  ctx.fillText('NOEL', 0, -r * 0.16);
+  ctx.fillText(topText, 0, -r * 0.16);
   ctx.font = `600 ${Math.round(r * 0.27)}px ${SANS_FONT}`;
-  ctx.fillText('12.25', 0, r * 0.2);
+  ctx.fillText(bottomText, 0, r * 0.2);
   ctx.restore();
 }
 
@@ -129,7 +132,8 @@ export async function exportGreetingCard(state: StudioState): Promise<ExportResu
   const H = 1560;
   const { canvas, ctx } = createCanvas(W, H);
   const artworkUrl = resolveArtworkUrl(state);
-  const atmosphere = resolveAtmosphere(state.artworkSource, state.presetId);
+  const pack = getOccasionPack(state.occasionId);
+  const atmosphere = resolveAtmosphere(state.artworkSource, state.presetId, state.occasionId);
   const { toName, fromName, text } = state.blessing;
 
   const themes = {
@@ -176,6 +180,28 @@ export async function exportGreetingCard(state: StudioState): Promise<ExportResu
       accent: '#8C1D24',
       muted: '#7C4D3B',
       sparkle: '#FFD99C',
+    },
+    newyear: {
+      bgTop: '#5E0E14',
+      bgBot: '#290408',
+      paper: '#FFFDF6',
+      border: 'rgba(212, 158, 72, 0.58)',
+      matBorder: 'rgba(235, 195, 117, 0.90)',
+      ink: '#2B1512',
+      accent: '#A61C1B',
+      muted: '#8C5B32',
+      sparkle: '#FFE499',
+    },
+    birthday: {
+      bgTop: '#FCE3E8',
+      bgBot: '#F2C9D4',
+      paper: '#FFFCFA',
+      border: 'rgba(224, 149, 168, 0.55)',
+      matBorder: 'rgba(245, 197, 210, 0.90)',
+      ink: '#3A1E28',
+      accent: '#B43354',
+      muted: '#8C5A68',
+      sparkle: '#FFF5D8',
     },
   } as const;
   const pal = themes[atmosphere];
@@ -229,13 +255,13 @@ export async function exportGreetingCard(state: StudioState): Promise<ExportResu
   ctx.font = `600 28px ${SERIF_FONT}`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
-  ctx.fillText('冬日来信 · 见字如面', 126, 560);
+  ctx.fillText(pack.upperTitle, 126, 560);
 
   ctx.fillStyle = pal.muted;
   ctx.font = `italic 500 21px ${DISPLAY_FONT}`;
-  ctx.fillText('Warm wishes for a magical winter', 126, 596);
+  ctx.fillText(pack.upperSubtitle, 126, 596);
 
-  drawNoelPostmark(ctx, 906, 574, 42, pal.accent);
+  drawNoelPostmark(ctx, 906, 574, 42, pal.accent, pack.postmarkTop, pack.postmarkBottom);
 
   // Lower Page (Plan A: Pure Warm Cotton Paper Blessing + Revealed Voucher)
   ctx.fillStyle = pal.paper;
@@ -269,7 +295,7 @@ export async function exportGreetingCard(state: StudioState): Promise<ExportResu
   ctx.font = `500 21px ${SANS_FONT}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('2026.12.25', 856, 694);
+  ctx.fillText(pack.dateBadge, 856, 694);
 
   // Hairline Rule
   ctx.beginPath();
@@ -307,12 +333,12 @@ export async function exportGreetingCard(state: StudioState): Promise<ExportResu
     ctx.fillStyle = '#A8242C';
     ctx.font = `700 26px ${SERIF_FONT}`;
     ctx.textAlign = 'left';
-    ctx.fillText(`🎁 ${state.voucher.title.trim() || '圣诞心意兑换券'}`, 170, 1218);
+    ctx.fillText(`🎁 ${state.voucher.title.trim() || `${pack.shortName}心意兑换券`}`, 170, 1218);
 
     ctx.fillStyle = '#1D5E44';
     ctx.font = `600 22px ${SANS_FONT}`;
     ctx.textAlign = 'right';
-    ctx.fillText('✦ 圣诞心意兑现券', 910, 1218);
+    ctx.fillText(`✦ ${pack.shortName}心意兑现券`, 910, 1218);
 
     ctx.fillStyle = '#FAF2E1';
     drawRoundedRectPath(ctx, 168, 1248, 744, 158, 18);
@@ -335,10 +361,10 @@ export async function exportGreetingCard(state: StudioState): Promise<ExportResu
   }
 
   return {
-    title: '圣诞专属贺卡',
-    subtitle: '上下折卡高清留念图，含冬日画窗与金箔彩蛋券',
+    title: `${pack.name}专属贺卡`,
+    subtitle: '上下折卡高清留念图，含专属画窗与金箔彩蛋券',
     dimensions: '1080 × 1560 px',
-    filename: `merrybox-card-${Date.now()}.png`,
+    filename: `merrybox-card-${state.occasionId}-${Date.now()}.png`,
     dataUrl: canvas.toDataURL('image/png'),
   };
 }
@@ -351,6 +377,7 @@ export async function exportRedPacketCover(state: StudioState): Promise<ExportRe
   const H = 1278;
   const { canvas, ctx } = createCanvas(W, H);
   const artworkUrl = resolveArtworkUrl(state);
+  const pack = getOccasionPack(state.occasionId);
 
   await drawComposedArtwork(ctx, {
     artworkUrl,
@@ -403,21 +430,22 @@ export async function exportRedPacketCover(state: StudioState): Promise<ExportRe
   }
 
   return {
-    title: '圣诞微信红包封面',
-    subtitle: '适配微信红包封面比例，发红包更有圣诞仪式感',
+    title: `${pack.shortName}节日海报`,
+    subtitle: '高清竖版海报，适合发朋友圈配图或珍藏',
     dimensions: '957 × 1278 px',
-    filename: `merrybox-redpacket-957x1278-${Date.now()}.png`,
+    filename: `merrybox-poster-${state.occasionId}-${Date.now()}.png`,
     dataUrl: canvas.toDataURL('image/png'),
   };
 }
 
 /**
- * 3. Christmas Avatar HD Exporter (1080 × 1080)
+ * 3. Occasion Avatar HD Exporter (1080 × 1080)
  */
 export async function exportAvatar(state: StudioState): Promise<ExportResult> {
   const S = 1080;
   const { canvas, ctx } = createCanvas(S, S);
   const artworkUrl = resolveArtworkUrl(state);
+  const pack = getOccasionPack(state.occasionId);
 
   await drawComposedArtwork(ctx, {
     artworkUrl,
@@ -430,13 +458,31 @@ export async function exportAvatar(state: StudioState): Promise<ExportResult> {
   });
 
   if (state.avatarFrame === 'holly-wreath') {
-    ctx.strokeStyle = '#1D5E44';
+    const outerRing =
+      state.occasionId === 'newyear'
+        ? '#A61C1B'
+        : state.occasionId === 'birthday'
+          ? '#E0708C'
+          : '#1D5E44';
+    const dotA =
+      state.occasionId === 'newyear'
+        ? '#F6D37C'
+        : state.occasionId === 'birthday'
+          ? '#FFF2D6'
+          : '#C72C34';
+    const dotB =
+      state.occasionId === 'newyear'
+        ? '#FFF1C2'
+        : state.occasionId === 'birthday'
+          ? '#F7C978'
+          : '#E8C98A';
+    ctx.strokeStyle = outerRing;
     ctx.lineWidth = 44;
     ctx.beginPath();
     ctx.arc(S / 2, S / 2, S / 2 - 22, 0, Math.PI * 2);
     ctx.stroke();
 
-    ctx.strokeStyle = '#D4AF6A';
+    ctx.strokeStyle = '#E8C98A';
     ctx.lineWidth = 5;
     ctx.beginPath();
     ctx.arc(S / 2, S / 2, S / 2 - 44, 0, Math.PI * 2);
@@ -447,7 +493,7 @@ export async function exportAvatar(state: StudioState): Promise<ExportResult> {
       const ang = (i / spots) * Math.PI * 2;
       const bx = S / 2 + Math.cos(ang) * (S / 2 - 22);
       const by = S / 2 + Math.sin(ang) * (S / 2 - 22);
-      ctx.fillStyle = i % 2 === 0 ? '#C72C34' : '#E8C98A';
+      ctx.fillStyle = i % 2 === 0 ? dotA : dotB;
       ctx.beginPath();
       ctx.arc(bx, by, 14, 0, Math.PI * 2);
       ctx.fill();
@@ -497,10 +543,10 @@ export async function exportAvatar(state: StudioState): Promise<ExportResult> {
   }
 
   return {
-    title: '圣诞专属头像',
-    subtitle: '适配微信与小红书头像，一键换上圣诞氛围',
+    title: `${pack.shortName}专属头像`,
+    subtitle: `适配微信与小红书头像，一键换上${pack.shortName}氛围`,
     dimensions: '1080 × 1080 px',
-    filename: `merrybox-avatar-${Date.now()}.png`,
+    filename: `merrybox-avatar-${state.occasionId}-${Date.now()}.png`,
     dataUrl: canvas.toDataURL('image/png'),
   };
 }
@@ -513,7 +559,8 @@ export async function exportWallpaper(state: StudioState): Promise<ExportResult>
   const H = 2532;
   const { canvas, ctx } = createCanvas(W, H);
   const artworkUrl = resolveArtworkUrl(state);
-  const atmosphere = resolveAtmosphere(state.artworkSource, state.presetId);
+  const pack = getOccasionPack(state.occasionId);
+  const atmosphere = resolveAtmosphere(state.artworkSource, state.presetId, state.occasionId);
 
   const pal =
     atmosphere === 'aurora'
@@ -534,23 +581,41 @@ export async function exportWallpaper(state: StudioState): Promise<ExportResult>
             sub: 'rgba(59, 38, 24, 0.85)',
             sparkle: '#C89B45',
           }
-        : atmosphere === 'velvet'
+        : atmosphere === 'newyear'
           ? {
-              top: '#221015',
-              mid: '#31161E',
-              bot: '#14090C',
-              title: '#F5DFB0',
-              sub: 'rgba(250, 245, 236, 0.86)',
-              sparkle: '#FFE0A3',
+              top: '#5E0E14',
+              mid: '#3F070C',
+              bot: '#1D0306',
+              title: '#FBE0A4',
+              sub: 'rgba(255, 243, 224, 0.88)',
+              sparkle: '#FFE499',
             }
-          : {
-              top: '#0C2119',
-              mid: '#133126',
-              bot: '#091A13',
-              title: '#F5DFB0',
-              sub: 'rgba(250, 245, 236, 0.86)',
-              sparkle: '#FAF5EC',
-            };
+          : atmosphere === 'birthday'
+            ? {
+                top: '#FFF5F3',
+                mid: '#FCE2E7',
+                bot: '#F3C8D3',
+                title: '#B43354',
+                sub: 'rgba(72, 34, 48, 0.86)',
+                sparkle: '#E8B86A',
+              }
+            : atmosphere === 'velvet'
+              ? {
+                  top: '#221015',
+                  mid: '#31161E',
+                  bot: '#14090C',
+                  title: '#F5DFB0',
+                  sub: 'rgba(250, 245, 236, 0.86)',
+                  sparkle: '#FFE0A3',
+                }
+              : {
+                  top: '#0C2119',
+                  mid: '#133126',
+                  bot: '#091A13',
+                  title: '#F5DFB0',
+                  sub: 'rgba(250, 245, 236, 0.86)',
+                  sparkle: '#FAF5EC',
+                };
 
   const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
   bgGrad.addColorStop(0, pal.top);
@@ -560,8 +625,9 @@ export async function exportWallpaper(state: StudioState): Promise<ExportResult>
   ctx.fillRect(0, 0, W, H);
   drawSnowSparkles(ctx, W, H, pal.sparkle, 48);
 
+  const isLightWallpaper = atmosphere === 'cafe' || atmosphere === 'birthday';
   ctx.save();
-  ctx.shadowColor = atmosphere === 'cafe' ? 'rgba(86, 54, 24, 0.22)' : 'rgba(0,0,0,0.5)';
+  ctx.shadowColor = isLightWallpaper ? 'rgba(86, 54, 24, 0.22)' : 'rgba(0,0,0,0.5)';
   ctx.shadowBlur = 50;
   ctx.fillStyle = '#FAF5EC';
   drawRoundedRectPath(ctx, 74, 590, W - 148, 1340, 44);
@@ -582,13 +648,13 @@ export async function exportWallpaper(state: StudioState): Promise<ExportResult>
   ctx.fillStyle = pal.title;
   ctx.font = `600 32px ${SERIF_FONT}`;
   ctx.textAlign = 'center';
-  ctx.fillText('✦  WINTER 2026  ✦', W / 2, 198);
+  ctx.fillText(`✦  ${pack.coverStamp}  ✦`, W / 2, 198);
 
   if (state.showWallpaperCountdown) {
     ctx.fillStyle = pal.title;
     ctx.font = `700 40px ${SERIF_FONT}`;
     ctx.textAlign = 'center';
-    ctx.fillText('Merry Christmas & Happy New Year', W / 2, 2096);
+    ctx.fillText(pack.upperTitle, W / 2, 2096);
 
     const rawText = state.blessing.text.trim();
     const cleanTo = state.blessing.toName.trim();
@@ -596,18 +662,18 @@ export async function exportWallpaper(state: StudioState): Promise<ExportResult>
       rawText.length <= 42
         ? rawText
         : cleanTo
-          ? `For ${cleanTo} · 愿冬日温柔常伴左右`
-          : 'Merry Christmas · 愿冬日温柔常伴左右';
+          ? `For ${cleanTo} · ${pack.upperSubtitle}`
+          : pack.upperSubtitle;
     ctx.fillStyle = pal.sub;
     ctx.font = `400 32px ${SERIF_FONT}`;
     drawCenteredWrappedLines(ctx, captionLine, W / 2, 2184, 920, 48, 2);
   }
 
   return {
-    title: '圣诞专属锁屏壁纸',
+    title: `${pack.shortName}专属锁屏壁纸`,
     subtitle: '顶部已为手机锁屏时钟预留留白区，设为锁屏直接对齐',
     dimensions: '1170 × 2532 px',
-    filename: `merrybox-wallpaper-${Date.now()}.png`,
+    filename: `merrybox-wallpaper-${state.occasionId}-${Date.now()}.png`,
     dataUrl: canvas.toDataURL('image/png'),
   };
 }
@@ -743,7 +809,8 @@ export async function exportSharePoster(
   const H = 1440;
   const { canvas, ctx } = createCanvas(W, H);
   const artworkUrl = resolveArtworkUrl(state);
-  const atmosphere = resolveAtmosphere(state.artworkSource, state.presetId);
+  const pack = getOccasionPack(state.occasionId);
+  const atmosphere = resolveAtmosphere(state.artworkSource, state.presetId, state.occasionId);
   const { toName, fromName } = state.blessing;
 
   const palettes = {
@@ -787,19 +854,40 @@ export async function exportSharePoster(
       gold: '#D1A95A',
       pillBg: 'rgba(158, 34, 46, 0.09)',
     },
+    newyear: {
+      bgTop: '#631015',
+      bgBottom: '#2B0408',
+      ink: '#3A0E10',
+      subInk: '#7A4634',
+      accent: '#A81C1B',
+      qrDark: '#4A0C0E',
+      gold: '#D8A24A',
+      pillBg: 'rgba(168, 28, 27, 0.09)',
+    },
+    birthday: {
+      bgTop: '#FCE3E8',
+      bgBottom: '#F1C7D2',
+      ink: '#472130',
+      subInk: '#8A5666',
+      accent: '#B63456',
+      qrDark: '#5A1F34',
+      gold: '#D99E68',
+      pillBg: 'rgba(182, 52, 86, 0.09)',
+    },
   } as const;
   const pal = palettes[atmosphere];
+  const isLightPoster = atmosphere === 'cafe' || atmosphere === 'birthday';
 
   const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
   bgGrad.addColorStop(0, pal.bgTop);
   bgGrad.addColorStop(1, pal.bgBottom);
   ctx.fillStyle = bgGrad;
   ctx.fillRect(0, 0, W, H);
-  drawSnowSparkles(ctx, W, H, atmosphere === 'cafe' ? '#B9873E' : '#EBF4FF', 38);
+  drawSnowSparkles(ctx, W, H, isLightPoster ? '#C69156' : '#FFECC4', 38);
 
   // Elevated warm ivory cotton stationery ticket
   ctx.save();
-  ctx.shadowColor = atmosphere === 'cafe' ? 'rgba(66, 38, 16, 0.22)' : 'rgba(0, 0, 0, 0.55)';
+  ctx.shadowColor = isLightPoster ? 'rgba(66, 38, 16, 0.22)' : 'rgba(0, 0, 0, 0.55)';
   ctx.shadowBlur = 46;
   ctx.shadowOffsetY = 20;
   ctx.fillStyle = '#FAF4E8';
@@ -858,18 +946,18 @@ export async function exportSharePoster(
   ctx.font = `700 22px ${DISPLAY_FONT}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('MERRY CHRISTMAS · 2026', cx, 720);
+  ctx.fillText(pack.coverStamp, cx, 720);
 
   const cleanTo = toName.trim();
   const cleanFrom = fromName.trim();
   ctx.fillStyle = pal.ink;
   ctx.font = `700 46px ${SERIF_FONT}`;
-  ctx.fillText(cleanTo ? `写给 ${cleanTo} 的冬日来信` : '一封藏在冬日雾窗里的来信', cx, 792);
+  ctx.fillText(cleanTo ? `写给 ${cleanTo} 的${pack.name}` : `一份专属${pack.name}`, cx, 792);
 
   ctx.fillStyle = pal.subInk;
   ctx.font = `500 25px ${SERIF_FONT}`;
   ctx.fillText(
-    cleanFrom ? `From ${cleanFrom} · 已凝好冬日雾窗与专属立体贺卡` : '已为你凝好冬日雾窗与专属立体贺卡',
+    cleanFrom ? `From ${cleanFrom} · 已为你封好立体贺卡与专属心意` : '已为你封好立体贺卡与专属心意',
     cx,
     856
   );
@@ -951,7 +1039,7 @@ export async function exportSharePoster(
 
   ctx.fillStyle = pal.subInk;
   ctx.font = `500 23px ${SANS_FONT}`;
-  ctx.fillText('用指尖擦开冬日雾窗，展开专属圣诞贺卡', textX, 1202);
+  ctx.fillText(`${pack.unboxWipeHint}，展开专属${pack.name}`, textX, 1202);
 
   const shortDisplay = shareUrl.replace(/^https?:\/\//, '');
   const isPrivateOrLocal =
@@ -959,7 +1047,7 @@ export async function exportSharePoster(
       shortDisplay
     );
   const footerLabel = isPrivateOrLocal
-    ? 'MerryBox · 2026 Winter Keepsake'
+    ? `MerryBox · ${pack.coverKeepsake}`
     : shortDisplay.length > 36
       ? `${shortDisplay.slice(0, 35)}…`
       : shortDisplay;

@@ -2,7 +2,7 @@ import React from 'react';
 import { Download, Loader2, Sparkles } from 'lucide-react';
 import { ATMOSPHERE_UI } from '../data/atmosphere';
 import { getFilterById } from '../data/filters';
-import type { AtmosphereId, FilterId } from '../types/studio';
+import type { AtmosphereId, FilterId, OccasionId } from '../types/studio';
 
 export type GiftBoxMerchItem = 'redpacket' | 'wallpaper' | 'avatar';
 
@@ -10,34 +10,51 @@ interface GiftBoxMerchStripProps {
   artworkUrl: string;
   filterId: FilterId;
   atmosphere: AtmosphereId;
+  occasionId?: OccasionId;
   mode: 'studio' | 'unbox';
   fromName?: string;
   exportingItem?: GiftBoxMerchItem | null;
   onSelectItem: (item: GiftBoxMerchItem) => void;
 }
 
-const MERCH_ITEMS: ReadonlyArray<{ id: GiftBoxMerchItem; label: string; tag: string }> = [
-  { id: 'redpacket', label: '节日海报', tag: '朋友圈配图' },
-  { id: 'wallpaper', label: '锁屏壁纸', tag: '9:16 高清' },
-  { id: 'avatar', label: '圣诞头像', tag: '花环徽章' },
-];
-
 export const GiftBoxMerchStrip: React.FC<GiftBoxMerchStripProps> = ({
   artworkUrl,
   filterId,
   atmosphere,
+  occasionId = 'christmas',
   mode,
   fromName,
   exportingItem = null,
   onSelectItem,
 }) => {
   const ui = ATMOSPHERE_UI[atmosphere];
+  const isLight = atmosphere === 'cafe' || atmosphere === 'birthday';
   const cssFilter = getFilterById(filterId).cssFilter;
   const senderLabel = fromName?.trim() || 'TA';
+  const occasionLabel =
+    occasionId === 'newyear' ? '羊年' : occasionId === 'birthday' ? '生日' : '圣诞';
+  const merchItems: ReadonlyArray<{ id: GiftBoxMerchItem; label: string; tag: string }> = [
+    { id: 'redpacket', label: '节日海报', tag: '朋友圈配图' },
+    { id: 'wallpaper', label: '锁屏壁纸', tag: '9:16 高清' },
+    {
+      id: 'avatar',
+      label: `${occasionLabel}头像`,
+      tag: occasionId === 'newyear' ? '红金徽章' : occasionId === 'birthday' ? '星光头像' : '花环徽章',
+    },
+  ];
+  const lockTime = occasionId === 'newyear' ? '00:00' : occasionId === 'birthday' ? 'WISH' : '12:25';
+  const lockDate = occasionId === 'newyear' ? '2027 丁未' : occasionId === 'birthday' ? 'BIRTHDAY' : 'DEC 25';
+  const badgeChar = occasionId === 'newyear' ? '福' : occasionId === 'birthday' ? '✦' : '礼';
+  const avatarRingClass =
+    occasionId === 'newyear'
+      ? 'from-[#B81D20] via-[#F7D785] to-[#8C1116]'
+      : occasionId === 'birthday'
+        ? 'from-[#E26886] via-[#FFE2B8] to-[#F5A8BC]'
+        : 'from-[#B6292E] via-[#E8C988] to-[#1D5A3F]';
 
   return (
     <section
-      aria-label="同款圣诞周边小物"
+      aria-label={`同款${occasionLabel}周边小物`}
       className={`mx-auto w-full max-w-[388px] rounded-[22px] border p-3 backdrop-blur-xl ${ui.surfaceCardClass}`}
     >
       <div className="mb-2.5 flex items-center justify-between gap-2 px-0.5">
@@ -45,8 +62,8 @@ export const GiftBoxMerchStrip: React.FC<GiftBoxMerchStripProps> = ({
           <Sparkles className={`h-3.5 w-3.5 shrink-0 ${ui.sealAccentTextClass}`} />
           <p className={`truncate text-xs font-semibold tracking-wide ${ui.headingClass}`}>
             {mode === 'studio'
-              ? '礼盒附赠 · 3 件同款圣诞周边'
-              : `${senderLabel} 还打包了 3 件同款圣诞小物`}
+              ? `礼盒附赠 · 3 件同款${occasionLabel}壁纸头像`
+              : `${senderLabel} 还打包了 3 件同款${occasionLabel}小物`}
           </p>
         </div>
         <span className={`shrink-0 text-[10.5px] opacity-80 ${ui.mutedTextClass}`}>
@@ -55,7 +72,7 @@ export const GiftBoxMerchStrip: React.FC<GiftBoxMerchStripProps> = ({
       </div>
 
       <div className="grid grid-cols-3 gap-2">
-        {MERCH_ITEMS.map((item) => {
+        {merchItems.map((item) => {
           const isBusy = exportingItem === item.id;
           return (
             <button
@@ -64,21 +81,21 @@ export const GiftBoxMerchStrip: React.FC<GiftBoxMerchStripProps> = ({
               disabled={Boolean(exportingItem)}
               onClick={() => onSelectItem(item.id)}
               className={`group flex cursor-pointer flex-col items-center gap-1.5 rounded-2xl border p-2 text-center transition active:scale-95 disabled:opacity-65 ${
-                atmosphere === 'cafe'
-                  ? 'border-[#C9A87C]/35 bg-[#FBF4E7]/85 hover:border-[#B68B56]/55 hover:bg-[#FFF9EE]'
+                isLight
+                  ? 'border-[#C9A87C]/35 bg-[#FFF9F4]/88 hover:border-[#B68B56]/55 hover:bg-[#FFFDF9]'
                   : 'border-white/12 bg-black/18 hover:border-white/25 hover:bg-black/28'
               }`}
             >
               <div
                 className={`relative flex h-[74px] w-full items-center justify-center overflow-hidden rounded-xl p-1 ${
-                  atmosphere === 'cafe' ? 'bg-[#EFE2CC]/70' : 'bg-black/22'
+                  isLight ? 'bg-[#F2E4DC]/70' : 'bg-black/22'
                 }`}
               >
                 {item.id === 'redpacket' && (
                   <div className="relative h-full aspect-[3/4] overflow-hidden rounded-lg border border-[#E6C57A]/70 shadow-md">
                     <img
                       src={artworkUrl}
-                      alt="微信红包封面预览"
+                      alt="节日海报预览"
                       style={{ filter: cssFilter }}
                       className="h-full w-full object-cover"
                     />
@@ -88,7 +105,7 @@ export const GiftBoxMerchStrip: React.FC<GiftBoxMerchStripProps> = ({
                     />
                     <div className="absolute inset-x-1 bottom-1 flex items-center justify-center">
                       <span className="flex h-4 w-4 items-center justify-center rounded-full bg-gradient-to-br from-[#FCE5A6] to-[#D19E42] text-[8px] font-bold text-[#6E1216] shadow">
-                        福
+                        {badgeChar}
                       </span>
                     </div>
                   </div>
@@ -98,7 +115,7 @@ export const GiftBoxMerchStrip: React.FC<GiftBoxMerchStripProps> = ({
                   <div className="relative h-full aspect-[9/16] overflow-hidden rounded-[9px] border border-white/40 bg-black shadow-md">
                     <img
                       src={artworkUrl}
-                      alt="圣诞锁屏壁纸预览"
+                      alt="锁屏壁纸预览"
                       style={{ filter: cssFilter }}
                       className="h-full w-full object-cover"
                     />
@@ -107,18 +124,18 @@ export const GiftBoxMerchStrip: React.FC<GiftBoxMerchStripProps> = ({
                       className="absolute inset-0 bg-gradient-to-b from-black/45 via-transparent to-black/35"
                     />
                     <div className="absolute inset-x-0 top-1.5 text-center leading-none text-white/95 drop-shadow">
-                      <p className="font-display text-[9px] font-semibold tracking-tight">12:25</p>
-                      <p className="mt-0.5 text-[5px] tracking-widest opacity-80">DEC 25</p>
+                      <p className="font-display text-[9px] font-semibold tracking-tight">{lockTime}</p>
+                      <p className="mt-0.5 text-[5px] tracking-widest opacity-80">{lockDate}</p>
                     </div>
                   </div>
                 )}
 
                 {item.id === 'avatar' && (
-                  <div className="relative flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-tr from-[#B6292E] via-[#E8C988] to-[#1D5A3F] p-[2.5px] shadow-md">
+                  <div className={`relative flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-tr ${avatarRingClass} p-[2.5px] shadow-md`}>
                     <div className="h-full w-full overflow-hidden rounded-full ring-1 ring-white/50">
                       <img
                         src={artworkUrl}
-                        alt="圣诞花环头像预览"
+                        alt="节日头像预览"
                         style={{ filter: cssFilter }}
                         className="h-full w-full object-cover"
                       />

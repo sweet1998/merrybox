@@ -4,7 +4,7 @@ export type ParticleMode = 'snow' | 'spark' | 'confetti';
 
 export type StudioTab = 'card' | 'redpacket' | 'avatar' | 'merch';
 
-export type AtmosphereId = 'aurora' | 'cafe' | 'market' | 'velvet';
+export type AtmosphereId = 'aurora' | 'cafe' | 'market' | 'velvet' | 'newyear' | 'birthday';
 
 export type FilterId = 'original' | 'hearth' | 'snowblue' | 'vintage' | 'firstsnow';
 
@@ -24,7 +24,7 @@ export type EnvelopeStyleId = 'ice-aurora' | 'ivory-crimson' | 'pine-gold' | 'bu
 
 export type WaxSealId = 'tree' | 'star' | 'heart';
 
-export type MusicTrackId = 'wish' | 'jingle' | 'silent' | 'newyear' | 'birthday' | 'none';
+export type MusicTrackId = 'wish' | 'jingle' | 'silent' | 'spring' | 'newyear' | 'birthday' | 'none';
 
 export type TimeLockId = 'none' | 'eve' | 'christmas';
 
@@ -36,6 +36,7 @@ export interface VoucherState {
 
 export interface ArtworkPreset {
   id: string;
+  occasionId: OccasionId;
   title: string;
   subtitle: string;
   styleTag: string;
@@ -46,6 +47,7 @@ export interface ArtworkPreset {
 
 export interface StickerPreset {
   id: string;
+  occasionId: OccasionId;
   name: string;
   dataUrl: string;
 }

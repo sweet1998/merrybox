@@ -54,6 +54,22 @@ const PEEK_PALETTES: Record<
     ribbonClass: 'bg-gradient-to-r from-[#A6252B] to-[#D94A4E]',
     foilEdgeClass: 'from-[#F6DC9C] to-[#C4943A]',
   },
+  newyear: {
+    paperClass: 'bg-gradient-to-b from-[#F9EAD0] via-[#FDF5E5] to-[#FFFDF6]',
+    borderClass: 'border-[#D8A24A]/60',
+    inkClass: 'text-[#A61C1B]',
+    subInkClass: 'text-[#8C5B32]',
+    ribbonClass: 'bg-gradient-to-r from-[#B81D20] to-[#E6493E]',
+    foilEdgeClass: 'from-[#FCE4A2] to-[#CF9436]',
+  },
+  birthday: {
+    paperClass: 'bg-gradient-to-b from-[#FBE8EE] via-[#FFF3F6] to-[#FFFCFA]',
+    borderClass: 'border-[#E095A8]/55',
+    inkClass: 'text-[#B43354]',
+    subInkClass: 'text-[#8C5A68]',
+    ribbonClass: 'bg-gradient-to-r from-[#D95B7A] to-[#F29CB0]',
+    foilEdgeClass: 'from-[#FFE4B8] to-[#E6A4B6]',
+  },
 };
 
 export const PedestalPeekNote: React.FC<PedestalPeekNoteProps> = ({

@@ -69,6 +69,24 @@ const FROST_PALETTE: Record<
     bokehAccent: 'rgba(255, 212, 218, 0.24)',
     dropletTint: 'rgba(255, 244, 242, 0.65)',
   },
+  newyear: {
+    baseTop: 'rgba(246, 216, 186, 0.90)',
+    baseMid: 'rgba(236, 192, 162, 0.87)',
+    baseBot: 'rgba(218, 158, 134, 0.90)',
+    rimFrost: 'rgba(255, 234, 190, 0.58)',
+    bokehWarm: 'rgba(255, 208, 96, 0.42)',
+    bokehAccent: 'rgba(235, 92, 82, 0.26)',
+    dropletTint: 'rgba(255, 232, 168, 0.72)',
+  },
+  birthday: {
+    baseTop: 'rgba(254, 232, 238, 0.90)',
+    baseMid: 'rgba(248, 216, 224, 0.87)',
+    baseBot: 'rgba(236, 194, 208, 0.90)',
+    rimFrost: 'rgba(255, 248, 246, 0.62)',
+    bokehWarm: 'rgba(255, 226, 162, 0.38)',
+    bokehAccent: 'rgba(246, 164, 190, 0.30)',
+    dropletTint: 'rgba(255, 244, 236, 0.76)',
+  },
 };
 
 const WATER_BEADS = [
@@ -203,31 +221,51 @@ export const FrostyWindowUnbox: React.FC<FrostyWindowUnboxProps> = ({
       ctx.fill();
     }
 
-    // 6. 14 realistic glass condensation water beads (soft underside shadow + specular dot)
-    WATER_BEADS.forEach((bead) => {
-      const bx = bead.x * w;
-      const by = bead.y * h;
-      ctx.beginPath();
-      ctx.arc(bx + 0.8, by + 1.4, bead.r, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(15, 25, 42, 0.16)';
-      ctx.fill();
+    // 6. Occasion-matched glass surface details (icy beads for Christmas, warm bokeh sparks for New Year / Birthday)
+    if (occasionId === 'christmas') {
+      WATER_BEADS.forEach((bead) => {
+        const bx = bead.x * w;
+        const by = bead.y * h;
+        ctx.beginPath();
+        ctx.arc(bx + 0.8, by + 1.4, bead.r, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(15, 25, 42, 0.16)';
+        ctx.fill();
 
-      const beadGrad = ctx.createRadialGradient(
-        bx - bead.r * 0.3,
-        by - bead.r * 0.3,
-        0.5,
-        bx,
-        by,
-        bead.r,
-      );
-      beadGrad.addColorStop(0, 'rgba(255, 255, 255, 0.88)');
-      beadGrad.addColorStop(0.55, 'rgba(240, 248, 255, 0.42)');
-      beadGrad.addColorStop(1, 'rgba(210, 228, 248, 0.18)');
-      ctx.beginPath();
-      ctx.arc(bx, by, bead.r, 0, Math.PI * 2);
-      ctx.fillStyle = beadGrad;
-      ctx.fill();
-    });
+        const beadGrad = ctx.createRadialGradient(
+          bx - bead.r * 0.3,
+          by - bead.r * 0.3,
+          0.5,
+          bx,
+          by,
+          bead.r,
+        );
+        beadGrad.addColorStop(0, 'rgba(255, 255, 255, 0.88)');
+        beadGrad.addColorStop(0.55, 'rgba(240, 248, 255, 0.42)');
+        beadGrad.addColorStop(1, 'rgba(210, 228, 248, 0.18)');
+        ctx.beginPath();
+        ctx.arc(bx, by, bead.r, 0, Math.PI * 2);
+        ctx.fillStyle = beadGrad;
+        ctx.fill();
+      });
+    } else {
+      WATER_BEADS.forEach((bead, idx) => {
+        const bx = bead.x * w;
+        const by = bead.y * h;
+        const glowR = bead.r * 3.4;
+        const orbGrad = ctx.createRadialGradient(bx, by, 0.5, bx, by, glowR);
+        if (occasionId === 'newyear') {
+          orbGrad.addColorStop(0, idx % 2 === 0 ? 'rgba(255, 244, 198, 0.72)' : 'rgba(255, 196, 112, 0.58)');
+          orbGrad.addColorStop(1, 'rgba(255, 196, 112, 0)');
+        } else {
+          orbGrad.addColorStop(0, idx % 2 === 0 ? 'rgba(255, 250, 232, 0.78)' : 'rgba(255, 206, 220, 0.56)');
+          orbGrad.addColorStop(1, 'rgba(255, 206, 220, 0)');
+        }
+        ctx.fillStyle = orbGrad;
+        ctx.beginPath();
+        ctx.arc(bx, by, glowR, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    }
   };
 
   useEffect(() => {
@@ -240,7 +278,7 @@ export const FrostyWindowUnbox: React.FC<FrostyWindowUnboxProps> = ({
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [atmosphere]);
+  }, [atmosphere, occasionId]);
 
   const triggerDissolve = () => {
     if (revealedRef.current) return;

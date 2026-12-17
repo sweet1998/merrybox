@@ -6,6 +6,8 @@ const CONFETTI_PALETTES: Record<AtmosphereId, string[]> = {
   cafe: ['#FFF7E4', '#E6B85C', '#D97B48', '#FCE3A6'],
   market: ['#FFF4DC', '#E6B85C', '#E04F45', '#68B37C'],
   velvet: ['#FFF3D6', '#E8C56E', '#C42834', '#F7DFA0'],
+  newyear: ['#FFE596', '#F4B84A', '#E23A32', '#FFF4D2'],
+  birthday: ['#F6A0B8', '#FFE49E', '#FCEAF0', '#D9A7E8'],
 };
 
 export function fireWaxSealConfetti(atmosphere: AtmosphereId): void {

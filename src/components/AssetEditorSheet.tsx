@@ -13,11 +13,11 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
-import { ARTWORK_PRESETS } from '../data/artworks';
+import { getArtworksForOccasion } from '../data/artworks';
 import { ATMOSPHERE_UI } from '../data/atmosphere';
 import { FILTER_PRESETS } from '../data/filters';
 import { getOccasionPack } from '../data/occasions';
-import { STICKER_PRESETS } from '../data/stickers';
+import { getStickersForOccasion } from '../data/stickers';
 import { compressUploadedImage } from '../services/shareCodec';
 import type {
   AtmosphereId,
@@ -48,14 +48,26 @@ interface AssetEditorSheetProps {
   onClose: () => void;
 }
 
-const MUSIC_OPTIONS: Array<{ id: MusicTrackId; label: string }> = [
-  { id: 'wish', label: '祝你圣诞快乐' },
-  { id: 'jingle', label: '铃儿响叮当' },
-  { id: 'silent', label: '平安夜' },
-  { id: 'newyear', label: '友谊地久天长' },
-  { id: 'birthday', label: '生日快乐' },
-  { id: 'none', label: '静音' },
-];
+const MUSIC_OPTIONS_BY_OCCASION: Record<
+  OccasionId,
+  Array<{ id: MusicTrackId; label: string }>
+> = {
+  christmas: [
+    { id: 'wish', label: '祝你圣诞快乐' },
+    { id: 'jingle', label: '铃儿响叮当' },
+    { id: 'silent', label: '平安夜' },
+    { id: 'none', label: '静音' },
+  ],
+  newyear: [
+    { id: 'spring', label: '喜庆迎春' },
+    { id: 'newyear', label: '友谊地久天长' },
+    { id: 'none', label: '静音' },
+  ],
+  birthday: [
+    { id: 'birthday', label: '生日快乐' },
+    { id: 'none', label: '静音' },
+  ],
+};
 
 export const AssetEditorSheet: React.FC<AssetEditorSheetProps> = ({
   state,
@@ -75,14 +87,19 @@ export const AssetEditorSheet: React.FC<AssetEditorSheetProps> = ({
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const ui = ATMOSPHERE_UI[atmosphere];
+  const isLight = atmosphere === 'cafe' || atmosphere === 'birthday';
+  const occasionArtworks = getArtworksForOccasion(occasionId);
+  const occasionStickers = getStickersForOccasion(occasionId);
+  const musicOptions = MUSIC_OPTIONS_BY_OCCASION[occasionId] ?? MUSIC_OPTIONS_BY_OCCASION.christmas;
   const timeLockOptions = getOccasionPack(occasionId).timeLocks;
-  const activePillText =
-    atmosphere === 'cafe'
-      ? 'text-[#FFFDF9]'
-      : atmosphere === 'aurora'
-        ? 'text-[#0B1B30]'
-        : atmosphere === 'market'
-          ? 'text-[#0F261E]'
+  const activePillText = isLight
+    ? 'text-[#FFFDF9]'
+    : atmosphere === 'aurora'
+      ? 'text-[#0B1B30]'
+      : atmosphere === 'market'
+        ? 'text-[#0F261E]'
+        : atmosphere === 'newyear'
+          ? 'text-[#3E090C]'
           : 'text-[#2B120C]';
 
   const selectedSticker =
@@ -112,7 +129,7 @@ export const AssetEditorSheet: React.FC<AssetEditorSheetProps> = ({
       <div
         aria-hidden="true"
         className={`mx-auto mb-1.5 h-1 w-9 rounded-full ${
-          atmosphere === 'cafe' ? 'bg-black/15' : 'bg-white/25'
+          isLight ? 'bg-black/15' : 'bg-white/25'
         }`}
       />
       {/* Compact single-row tab header */}
@@ -185,7 +202,7 @@ export const AssetEditorSheet: React.FC<AssetEditorSheetProps> = ({
               <span className="text-[10px] font-medium">传照片</span>
             </button>
 
-            {ARTWORK_PRESETS.map((art) => {
+            {occasionArtworks.map((art) => {
               const selected = state.artworkSource === 'preset' && state.presetId === art.id;
               return (
                 <button
@@ -243,7 +260,7 @@ export const AssetEditorSheet: React.FC<AssetEditorSheetProps> = ({
       {activeSection === 'sticker' && (
         <div className="space-y-1.5">
           <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-0.5 pr-2">
-            {STICKER_PRESETS.map((sticker) => (
+            {occasionStickers.map((sticker) => (
               <button
                 key={sticker.id}
                 type="button"
@@ -324,7 +341,7 @@ export const AssetEditorSheet: React.FC<AssetEditorSheetProps> = ({
               <span>八音盒曲目</span>
             </div>
             <div className="flex flex-wrap gap-1.5">
-              {MUSIC_OPTIONS.map((opt) => {
+              {musicOptions.map((opt) => {
                 const active = state.musicTrack === opt.id;
                 return (
                   <button
@@ -345,7 +362,13 @@ export const AssetEditorSheet: React.FC<AssetEditorSheetProps> = ({
           <div className="space-y-1">
             <div className={`flex items-center gap-1 text-[10.5px] font-medium ${ui.mutedTextClass}`}>
               <Clock className="h-3 w-3" />
-              <span>雾窗开启时间</span>
+              <span>
+                {occasionId === 'newyear'
+                  ? '新年拆盒时间'
+                  : occasionId === 'birthday'
+                    ? '礼盒开启时间'
+                    : '雾窗开启时间'}
+              </span>
             </div>
             <div className="flex flex-wrap gap-1.5">
               {timeLockOptions.map((opt) => {

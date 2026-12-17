@@ -1,11 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Check, Copy, Gift, QrCode, Sparkles, X } from 'lucide-react';
+import { Check, Copy, Download, Gift, Loader2, QrCode, Sparkles, X } from 'lucide-react';
 import { ATMOSPHERE_UI } from '../data/atmosphere';
 import { getMerchCatalogItem, type PhysicalMerchItemId } from '../data/merchCatalog';
 import { getOccasionPack } from '../data/occasions';
 import type { AtmosphereId, OccasionId } from '../types/studio';
 import { playEnvelopeSlideSound, playUnboxRevealSound, playWaxChargeTick } from '../utils/musicBox';
+import type { GiftBoxMerchItem } from './GiftBoxMerchStrip';
 import { MOCKUP_SPECS } from './previews/MerchMockupPreview';
 import type { SealRitualPhase } from './ThreeBookCard';
 
@@ -28,6 +29,7 @@ interface SealEnvelopeModalProps {
   canCopyLink: boolean;
   canNativeShare?: boolean;
   exportingPoster?: boolean;
+  exportingDigitalMerch?: GiftBoxMerchItem | null;
   fallbackShareText?: string | null;
   hasTrackStatus?: boolean;
   postActionTrigger?: number;
@@ -38,6 +40,7 @@ interface SealEnvelopeModalProps {
   onOpenUnboxPreview: () => void;
   onOpenTrack?: () => void;
   onOrderMerch?: (itemId: PhysicalMerchItemId) => void;
+  onExportDigitalMerch?: (item: GiftBoxMerchItem) => void;
   onExportSharePoster: () => void;
   onExportCardImage: () => void;
   onWriteAnother: () => void;
@@ -75,6 +78,7 @@ export const SealEnvelopeModal: React.FC<SealEnvelopeModalProps> = ({
   canCopyLink,
   canNativeShare = false,
   exportingPoster = false,
+  exportingDigitalMerch = null,
   fallbackShareText = null,
   hasTrackStatus = false,
   postActionTrigger = 0,
@@ -84,11 +88,13 @@ export const SealEnvelopeModal: React.FC<SealEnvelopeModalProps> = ({
   onOpenUnboxPreview,
   onOpenTrack,
   onOrderMerch,
+  onExportDigitalMerch,
   onExportSharePoster,
   onExportCardImage,
   onWriteAnother,
 }) => {
   const [copied, setCopied] = useState(false);
+  const [keepsakeTab, setKeepsakeTab] = useState<'physical' | 'digital'>('physical');
   const [showPostUpsell, setShowPostUpsell] = useState(false);
   const [upsellDismissed, setUpsellDismissed] = useState(false);
   const upsellTimerRef = useRef<number | null>(null);
@@ -96,13 +102,40 @@ export const SealEnvelopeModal: React.FC<SealEnvelopeModalProps> = ({
   const onArrivalGlowRef = useRef(onArrivalGlow);
   onArrivalGlowRef.current = onArrivalGlow;
   const ui = ATMOSPHERE_UI[atmosphere];
+  const isLight = atmosphere === 'cafe' || atmosphere === 'birthday';
   const pack = getOccasionPack(occasionId);
   const hasTo = Boolean(toName.trim());
   const displayTo = toName.trim() || '好友';
   const boxPosterUrl =
-    atmosphere === 'aurora'
-      ? '/envelopes/unbox-aurora-poster.jpg'
-      : '/envelopes/unbox-warm-poster.jpg';
+    occasionId === 'newyear'
+      ? '/envelopes/box-newyear.jpg'
+      : occasionId === 'birthday'
+        ? '/envelopes/box-birthday.svg'
+        : atmosphere === 'aurora'
+          ? '/envelopes/unbox-aurora-poster.jpg'
+          : '/envelopes/unbox-warm-poster.jpg';
+  const packingWhisperText =
+    occasionId === 'newyear'
+      ? '正在将 2027 羊年福卡装入红金礼盒…'
+      : occasionId === 'birthday'
+        ? '正在将生日惊喜装入礼盒…'
+        : '正在将贺卡装入圣诞礼盒…';
+  const occasionBadgeLabel =
+    occasionId === 'newyear' ? '羊年' : occasionId === 'birthday' ? '生日' : '圣诞';
+  const digitalItems: ReadonlyArray<{ id: GiftBoxMerchItem; label: string; tag: string }> = [
+    { id: 'redpacket', label: '节日海报', tag: '朋友圈配图' },
+    { id: 'wallpaper', label: '锁屏壁纸', tag: '9:16 高清' },
+    { id: 'avatar', label: `${occasionBadgeLabel}头像`, tag: '一键换装' },
+  ];
+  const lockTime = occasionId === 'newyear' ? '00:00' : occasionId === 'birthday' ? 'WISH' : '12:25';
+  const lockDate = occasionId === 'newyear' ? '2027 丁未' : occasionId === 'birthday' ? 'BIRTHDAY' : 'DEC 25';
+  const badgeChar = occasionId === 'newyear' ? '福' : occasionId === 'birthday' ? '✦' : '礼';
+  const avatarRingClass =
+    occasionId === 'newyear'
+      ? 'from-[#B81D20] via-[#F7D785] to-[#8C1116]'
+      : occasionId === 'birthday'
+        ? 'from-[#E26886] via-[#FFE2B8] to-[#F5A8BC]'
+        : 'from-[#B6292E] via-[#E8C988] to-[#1D5A3F]';
 
   const schedulePostUpsell = (delayMs: number) => {
     if (!onOrderMerch || upsellDismissed) return;
@@ -190,9 +223,13 @@ export const SealEnvelopeModal: React.FC<SealEnvelopeModalProps> = ({
             transition={{ delay: 0.22, duration: 0.85, ease: 'easeOut' }}
             style={{
               background:
-                atmosphere === 'aurora'
-                  ? 'radial-gradient(circle, rgba(168,214,255,0.42) 0%, rgba(168,214,255,0) 70%)'
-                  : 'radial-gradient(circle, rgba(242,196,120,0.46) 0%, rgba(242,196,120,0) 70%)',
+                occasionId === 'birthday'
+                  ? 'radial-gradient(circle, rgba(244,158,184,0.44) 0%, rgba(244,158,184,0) 70%)'
+                  : occasionId === 'newyear'
+                    ? 'radial-gradient(circle, rgba(255,204,102,0.48) 0%, rgba(255,204,102,0) 70%)'
+                    : atmosphere === 'aurora'
+                      ? 'radial-gradient(circle, rgba(168,214,255,0.42) 0%, rgba(168,214,255,0) 70%)'
+                      : 'radial-gradient(circle, rgba(242,196,120,0.46) 0%, rgba(242,196,120,0) 70%)',
             }}
             className="pointer-events-none absolute -bottom-3 h-16 w-48 rounded-full will-change-transform"
           />
@@ -226,7 +263,7 @@ export const SealEnvelopeModal: React.FC<SealEnvelopeModalProps> = ({
             >
               <img
                 src={boxPosterUrl}
-                alt="圣诞丝绒礼盒"
+                alt={pack.name}
                 className="h-full w-full scale-[1.18] object-cover"
               />
 
@@ -260,7 +297,7 @@ export const SealEnvelopeModal: React.FC<SealEnvelopeModalProps> = ({
           </motion.div>
 
           <PackingWhisper
-            text="正在将贺卡装入圣诞礼盒…"
+            text={packingWhisperText}
             className={ui.sealAccentTextClass}
           />
         </motion.div>
@@ -275,7 +312,7 @@ export const SealEnvelopeModal: React.FC<SealEnvelopeModalProps> = ({
             {hasTo ? `写给 ${displayTo} 的${pack.name}已备好` : `你的${pack.name}已备好`}
           </h2>
           <p className={`mt-2 text-xs leading-relaxed ${ui.subTextClass}`}>
-            发给{hasTo ? ` ${displayTo}` : '好友'}，TA 擦开窗雾即可展开你的专属礼盒
+            发给{hasTo ? ` ${displayTo}` : '好友'}，{pack.unboxWipeHint}即可展开你的专属礼盒
           </p>
 
           <button
@@ -336,75 +373,195 @@ export const SealEnvelopeModal: React.FC<SealEnvelopeModalProps> = ({
             </div>
           )}
 
-          {/* Restrained Physical Keepsake Preview Strip (0 friction to primary sharing) */}
-          {onOrderMerch && featuredMockups.length > 0 && (
+          {/* Restrained Keepsake Preview Strip (Physical Custom Keepsakes + Free Matching Avatar/Wallpaper) */}
+          {(onOrderMerch || onExportDigitalMerch) && featuredMockups.length > 0 && (
             <div
               className={`mt-5 w-full rounded-2xl border p-2.5 text-left backdrop-blur-xl ${ui.surfaceCardClass}`}
             >
               <div className="mb-2 flex items-center justify-between gap-2 px-0.5">
                 <span className={`inline-flex items-center gap-1 text-[11px] font-semibold ${ui.headingClass}`}>
                   <Sparkles className={`h-3 w-3 shrink-0 ${ui.sealAccentTextClass}`} />
-                  <span>把这份心意，留成手边小物</span>
+                  <span>
+                    {keepsakeTab === 'physical'
+                      ? '把这份心意，留成手边小物'
+                      : `同款免费${occasionBadgeLabel}壁纸与头像`}
+                  </span>
                 </span>
-                <button
-                  type="button"
-                  onClick={() => handleOpenMerch('postcard')}
-                  className={`shrink-0 cursor-pointer text-[10.5px] font-medium transition hover:opacity-100 ${ui.sealAccentTextClass}`}
-                >
-                  暖心定制 · ¥19.9 起 →
-                </button>
-              </div>
-
-              <div className="grid grid-cols-3 gap-1.5">
-                {featuredMockups.map(({ spec, catalog }) => (
-                  <button
-                    key={spec.id}
-                    type="button"
-                    onClick={() => handleOpenMerch(spec.id)}
-                    className={`group flex cursor-pointer flex-col overflow-hidden rounded-xl border p-1.5 text-left transition active:scale-95 ${
-                      atmosphere === 'cafe'
-                        ? 'border-[#C9A87C]/35 bg-[#FFF9EE]/90 hover:border-[#B68B56]/60'
-                        : 'border-white/12 bg-black/22 hover:border-white/25 hover:bg-black/32'
+                {onOrderMerch && onExportDigitalMerch ? (
+                  <div
+                    className={`inline-flex shrink-0 items-center rounded-full border p-0.5 text-[10px] font-medium ${
+                      isLight
+                        ? 'border-[#C9A87C]/35 bg-[#F4E6DC]/75'
+                        : 'border-white/15 bg-black/25'
                     }`}
                   >
-                    <div className="relative aspect-square w-full overflow-hidden rounded-lg bg-[#EAE2D3]">
-                      <img
-                        src={spec.bgUrl}
-                        alt={catalog.title}
-                        draggable={false}
-                        className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
-                      />
-                      {artworkUrl && (
-                        <div
-                          style={{
-                            left: `${spec.slot.leftPct}%`,
-                            top: `${spec.slot.topPct}%`,
-                            width: `${spec.slot.widthPct}%`,
-                            height: `${spec.slot.heightPct}%`,
-                            borderRadius: `${Math.max(2, Math.round(spec.slot.radiusPx * 0.45))}px`,
-                            mixBlendMode: spec.blendMultiply ? 'multiply' : 'normal',
-                            opacity: spec.blendMultiply ? 0.92 : 0.94,
-                          }}
-                          className="pointer-events-none absolute overflow-hidden"
-                        >
-                          <img
-                            src={artworkUrl}
-                            alt=""
-                            style={cssFilter ? { filter: cssFilter } : undefined}
-                            className="h-full w-full object-cover"
-                          />
-                        </div>
-                      )}
-                    </div>
-                    <p className={`mt-1 truncate text-[10.5px] font-semibold ${ui.headingClass}`}>
-                      {WARM_MERCH_LABEL[spec.id] ?? catalog.shortLabel}
-                    </p>
-                    <p className={`text-[10px] font-bold ${ui.sealAccentTextClass}`}>
-                      {catalog.price}
-                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setKeepsakeTab('physical')}
+                      className={`cursor-pointer rounded-full px-2 py-0.5 transition ${
+                        keepsakeTab === 'physical'
+                          ? ui.chipActiveClass
+                          : `${ui.mutedTextClass} hover:opacity-100`
+                      }`}
+                    >
+                      留成实物
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setKeepsakeTab('digital')}
+                      className={`cursor-pointer rounded-full px-2 py-0.5 transition ${
+                        keepsakeTab === 'digital'
+                          ? ui.chipActiveClass
+                          : `${ui.mutedTextClass} hover:opacity-100`
+                      }`}
+                    >
+                      头像壁纸
+                    </button>
+                  </div>
+                ) : onOrderMerch ? (
+                  <button
+                    type="button"
+                    onClick={() => handleOpenMerch('postcard')}
+                    className={`shrink-0 cursor-pointer text-[10.5px] font-medium transition hover:opacity-100 ${ui.sealAccentTextClass}`}
+                  >
+                    暖心定制 · ¥19.9 起 →
                   </button>
-                ))}
+                ) : null}
               </div>
+
+              {keepsakeTab === 'physical' && onOrderMerch ? (
+                <div className="grid grid-cols-3 gap-1.5">
+                  {featuredMockups.map(({ spec, catalog }) => (
+                    <button
+                      key={spec.id}
+                      type="button"
+                      onClick={() => handleOpenMerch(spec.id)}
+                      className={`group flex cursor-pointer flex-col overflow-hidden rounded-xl border p-1.5 text-left transition active:scale-95 ${
+                        isLight
+                          ? 'border-[#C9A87C]/35 bg-[#FFF9F4]/92 hover:border-[#B68B56]/60'
+                          : 'border-white/12 bg-black/22 hover:border-white/25 hover:bg-black/32'
+                      }`}
+                    >
+                      <div className="relative aspect-square w-full overflow-hidden rounded-lg bg-[#EAE2D3]">
+                        <img
+                          src={spec.bgUrl}
+                          alt={catalog.title}
+                          draggable={false}
+                          className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                        />
+                        {artworkUrl && (
+                          <div
+                            style={{
+                              left: `${spec.slot.leftPct}%`,
+                              top: `${spec.slot.topPct}%`,
+                              width: `${spec.slot.widthPct}%`,
+                              height: `${spec.slot.heightPct}%`,
+                              borderRadius: `${Math.max(2, Math.round(spec.slot.radiusPx * 0.45))}px`,
+                              mixBlendMode: spec.blendMultiply ? 'multiply' : 'normal',
+                              opacity: spec.blendMultiply ? 0.92 : 0.94,
+                            }}
+                            className="pointer-events-none absolute overflow-hidden"
+                          >
+                            <img
+                              src={artworkUrl}
+                              alt=""
+                              style={cssFilter ? { filter: cssFilter } : undefined}
+                              className="h-full w-full object-cover"
+                            />
+                          </div>
+                        )}
+                      </div>
+                      <p className={`mt-1 truncate text-[10.5px] font-semibold ${ui.headingClass}`}>
+                        {WARM_MERCH_LABEL[spec.id] ?? catalog.shortLabel}
+                      </p>
+                      <p className={`text-[10px] font-bold ${ui.sealAccentTextClass}`}>
+                        {catalog.price}
+                      </p>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <div className="grid grid-cols-3 gap-1.5">
+                  {digitalItems.map((item) => {
+                    const isBusy = exportingDigitalMerch === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        disabled={Boolean(exportingDigitalMerch)}
+                        onClick={() => onExportDigitalMerch?.(item.id)}
+                        className={`group flex cursor-pointer flex-col items-center gap-1 overflow-hidden rounded-xl border p-1.5 text-center transition active:scale-95 disabled:opacity-65 ${
+                          isLight
+                            ? 'border-[#C9A87C]/35 bg-[#FFF9F4]/92 hover:border-[#B68B56]/60'
+                            : 'border-white/12 bg-black/22 hover:border-white/25 hover:bg-black/32'
+                        }`}
+                      >
+                        <div
+                          className={`relative flex h-[66px] w-full items-center justify-center overflow-hidden rounded-lg p-1 ${
+                            isLight ? 'bg-[#F2E4DC]/75' : 'bg-black/24'
+                          }`}
+                        >
+                          {item.id === 'redpacket' && artworkUrl && (
+                            <div className="relative aspect-[3/4] h-full overflow-hidden rounded-md border border-[#E6C57A]/70 shadow">
+                              <img
+                                src={artworkUrl}
+                                alt="节日海报"
+                                style={cssFilter ? { filter: cssFilter } : undefined}
+                                className="h-full w-full object-cover"
+                              />
+                              <span className="absolute bottom-0.5 left-1/2 flex h-3.5 w-3.5 -translate-x-1/2 items-center justify-center rounded-full bg-gradient-to-br from-[#FCE5A6] to-[#D19E42] text-[7px] font-bold text-[#6E1216]">
+                                {badgeChar}
+                              </span>
+                            </div>
+                          )}
+                          {item.id === 'wallpaper' && artworkUrl && (
+                            <div className="relative aspect-[9/16] h-full overflow-hidden rounded-[7px] border border-white/40 bg-black shadow">
+                              <img
+                                src={artworkUrl}
+                                alt="锁屏壁纸"
+                                style={cssFilter ? { filter: cssFilter } : undefined}
+                                className="h-full w-full object-cover"
+                              />
+                              <div className="absolute inset-x-0 top-1 text-center leading-none text-white/95 drop-shadow">
+                                <p className="font-display text-[8px] font-semibold">{lockTime}</p>
+                                <p className="text-[4.5px] opacity-80">{lockDate}</p>
+                              </div>
+                            </div>
+                          )}
+                          {item.id === 'avatar' && artworkUrl && (
+                            <div
+                              className={`relative flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-tr ${avatarRingClass} p-[2px] shadow`}
+                            >
+                              <div className="h-full w-full overflow-hidden rounded-full ring-1 ring-white/50">
+                                <img
+                                  src={artworkUrl}
+                                  alt="专属头像"
+                                  style={cssFilter ? { filter: cssFilter } : undefined}
+                                  className="h-full w-full object-cover"
+                                />
+                              </div>
+                            </div>
+                          )}
+                          <span
+                            aria-hidden="true"
+                            className="absolute bottom-1 right-1 flex h-4 w-4 items-center justify-center rounded-full bg-black/55 text-white/90"
+                          >
+                            {isBusy ? (
+                              <Loader2 className="h-2.5 w-2.5 animate-spin" />
+                            ) : (
+                              <Download className="h-2.5 w-2.5" />
+                            )}
+                          </span>
+                        </div>
+                        <p className={`truncate text-[10.5px] font-semibold ${ui.headingClass}`}>
+                          {isBusy ? '生成中…' : item.label}
+                        </p>
+                        <p className={`text-[9.5px] opacity-80 ${ui.mutedTextClass}`}>{item.tag}</p>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
 

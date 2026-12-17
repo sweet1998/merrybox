@@ -187,6 +187,8 @@ const INSIDE_GLOW_HEX: Record<AtmosphereId, string> = {
   cafe: '#FFE0A8',
   market: '#FFD794',
   velvet: '#FFCE98',
+  newyear: '#FFD886',
+  birthday: '#FFD4E2',
 };
 
 function createBokehTexture(): HTMLCanvasElement {

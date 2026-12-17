@@ -146,6 +146,36 @@ const CARD_THEME: Record<
     postmarkClass: 'border-[#96232B]/55 bg-[#FCF7EC]/92 text-[#8C1D24]',
     candleGlow: 'rgba(255, 198, 130, 0.38)',
   },
+  newyear: {
+    coverBg: 'bg-[#4E090D]',
+    coverRing: 'ring-[#F2C76E]/60',
+    coverGold: 'border-[#F5CF7B]/58',
+    coverSheen: 'from-[#FFE4A0]/26 via-transparent to-black/38',
+    stackBg: 'bg-[#F8E7C8]',
+    paperBg: 'bg-gradient-to-b from-[#FFFDF6] via-[#FDF6E7] to-[#F7EAD1]',
+    paperBorder: 'border-[#D49E48]/52',
+    matBorder: 'border-[#EBC375]/90',
+    salutationClass: 'text-[#A61C1B]',
+    bodyClass: 'text-[#2B1512]',
+    mutedClass: 'text-[#8C5B32]',
+    postmarkClass: 'border-[#B8201E]/60 bg-[#FFF9EC]/95 text-[#A61C1B]',
+    candleGlow: 'rgba(255, 196, 98, 0.44)',
+  },
+  birthday: {
+    coverBg: 'bg-[#6F2D43]',
+    coverRing: 'ring-[#F2A7BA]/60',
+    coverGold: 'border-[#F8D0DC]/60',
+    coverSheen: 'from-[#FFF3E2]/28 via-transparent to-[#4A1728]/30',
+    stackBg: 'bg-[#FBEAEF]',
+    paperBg: 'bg-gradient-to-b from-[#FFFCFA] via-[#FFF6F7] to-[#FCEEF1]',
+    paperBorder: 'border-[#E095A8]/48',
+    matBorder: 'border-[#F5C5D2]/90',
+    salutationClass: 'text-[#B43354]',
+    bodyClass: 'text-[#3A1E28]',
+    mutedClass: 'text-[#8C5A68]',
+    postmarkClass: 'border-[#C94B6B]/55 bg-[#FFF9FA]/95 text-[#B43354]',
+    candleGlow: 'rgba(255, 198, 210, 0.46)',
+  },
 };
 
 const WINDOW_FLAKES = [
@@ -974,7 +1004,15 @@ export const FoldableHolidayCard: React.FC<FoldableHolidayCardProps> = ({
                             height: fl.size,
                             animation: `merryTopWindowSnow ${fl.dur} linear ${fl.delay} infinite`,
                           }}
-                          className="absolute rounded-full bg-white/90 shadow-[0_0_5px_rgba(255,255,255,0.85)]"
+                          className={`absolute rounded-full ${
+                            occasionId === 'newyear'
+                              ? 'bg-[#FFE596]/95 shadow-[0_0_6px_rgba(255,212,110,0.9)]'
+                              : occasionId === 'birthday'
+                                ? idx % 2 === 0
+                                  ? 'bg-[#FFD6E2]/95 shadow-[0_0_6px_rgba(246,158,184,0.85)]'
+                                  : 'bg-[#FFE8A8]/95 shadow-[0_0_6px_rgba(255,222,138,0.85)]'
+                                : 'bg-white/90 shadow-[0_0_5px_rgba(255,255,255,0.85)]'
+                          }`}
                         />
                       ))}
                     </div>

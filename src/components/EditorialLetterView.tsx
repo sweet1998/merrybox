@@ -110,6 +110,26 @@ const PAPER_STYLES: Record<
     ticketGradient: 'from-[#F6DC9C] via-[#D0A14A] to-[#B4812D]',
     ticketTextClass: 'text-[#492908]',
   },
+  newyear: {
+    bgClass: 'bg-gradient-to-b from-[#FFFDF6] via-[#FDF5E4] to-[#F7E8CC]',
+    borderClass: 'border-[#D49E48]/52',
+    salutationClass: 'text-[#A61C1B]',
+    bodyClass: 'text-[#2B1512]',
+    mutedClass: 'text-[#8C5B32]',
+    postmarkClass: 'border-[#B8201E]/60 bg-[#FFF9EC]/90 text-[#A61C1B]',
+    ticketGradient: 'from-[#FCE4A2] via-[#DA9F3C] to-[#BE8126]',
+    ticketTextClass: 'text-[#4A1809]',
+  },
+  birthday: {
+    bgClass: 'bg-gradient-to-b from-[#FFFCFA] via-[#FFF5F7] to-[#FCECF0]',
+    borderClass: 'border-[#E095A8]/48',
+    salutationClass: 'text-[#B43354]',
+    bodyClass: 'text-[#3A1E28]',
+    mutedClass: 'text-[#8C5A68]',
+    postmarkClass: 'border-[#C94B6B]/55 bg-[#FFF9FA]/90 text-[#B43354]',
+    ticketGradient: 'from-[#FBE4EA] via-[#E8A8BA] to-[#D4849C]',
+    ticketTextClass: 'text-[#541D30]',
+  },
 };
 
 export const EditorialLetterView: React.FC<EditorialLetterViewProps> = ({

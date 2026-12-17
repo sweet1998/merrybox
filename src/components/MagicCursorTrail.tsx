@@ -22,6 +22,8 @@ const TRAIL_PALETTES: Record<AtmosphereId, string[]> = {
   cafe: ['#FFF4D8', '#F2C572', '#E5955D'],
   market: ['#FFF5DC', '#E8C26D', '#E67A6E'],
   velvet: ['#FFF3D6', '#E8C56E', '#F5A69E'],
+  newyear: ['#FFF2C2', '#F7C45A', '#FF725E'],
+  birthday: ['#FFF4E8', '#F7A4BC', '#F5CE7A'],
 };
 
 export const MagicCursorTrail: React.FC<MagicCursorTrailProps> = ({ atmosphere }) => {

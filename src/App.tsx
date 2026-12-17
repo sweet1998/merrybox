@@ -8,9 +8,11 @@ import {
   MailOpen,
   PackageCheck,
   Palette,
+  PartyPopper,
   PenLine,
   Send,
   Snowflake,
+  Sparkles,
 } from 'lucide-react';
 import { getArtworkById } from './data/artworks';
 import { getFilterById } from './data/filters';
@@ -23,7 +25,9 @@ import {
   pickOccasionBlessing,
   resolveOccasionFromQuery,
 } from './data/occasions';
+import { getStickerById } from './data/stickers';
 import { AssetEditorSheet, type AssetEditorSection } from './components/AssetEditorSheet';
+import type { GiftBoxMerchItem } from './components/GiftBoxMerchStrip';
 import { MagicCursorTrail } from './components/MagicCursorTrail';
 import { GreetingCardPreview } from './components/previews/GreetingCardPreview';
 import { Snowfall, type SnowStormTrigger } from './components/Snowfall';
@@ -57,8 +61,11 @@ import type {
   VoucherState,
 } from './types/studio';
 import {
+  exportAvatar,
   exportGreetingCard,
+  exportRedPacketCover,
   exportSharePoster,
+  exportWallpaper,
   resolveArtworkUrl,
 } from './utils/exporters';
 import { primeMobileInteractiveMedia } from './utils/mobileSensors';
@@ -166,6 +173,7 @@ export function App(): React.ReactElement {
   const [sealPhase, setSealPhase] = useState<SealRitualPhase>('idle');
   const [generatingBlessing, setGeneratingBlessing] = useState(false);
   const [exportingPoster, setExportingPoster] = useState(false);
+  const [exportingDigitalMerch, setExportingDigitalMerch] = useState<GiftBoxMerchItem | null>(null);
   const [exportResult, setExportResult] = useState<ExportResult | null>(null);
   const [unboxPreviewOpen, setUnboxPreviewOpen] = useState(false);
   const [dismissedUrlShare, setDismissedUrlShare] = useState(false);
@@ -178,7 +186,7 @@ export function App(): React.ReactElement {
   const savedShortIdsRef = useRef<Set<string>>(new Set());
 
   const occasionPack = getOccasionPack(state.occasionId);
-  const atmosphere = resolveAtmosphere(state.artworkSource, state.presetId);
+  const atmosphere = resolveAtmosphere(state.artworkSource, state.presetId, state.occasionId);
   const ui = ATMOSPHERE_UI[atmosphere];
   const artworkUrl = resolveArtworkUrl(state);
 
@@ -226,6 +234,9 @@ export function App(): React.ReactElement {
       const nextVoucher = isPresetVoucher
         ? { ...prev.voucher, ...nextPack.voucherPresets[0] }
         : prev.voucher;
+      const compatibleStickers = prev.stickers.filter(
+        (st) => getStickerById(st.presetId)?.occasionId === nextOccasionId
+      );
       return {
         ...prev,
         occasionId: nextOccasionId,
@@ -233,6 +244,10 @@ export function App(): React.ReactElement {
         envelopeStyle: nextEnvelope,
         musicTrack: nextPack.defaultMusicTrack,
         timeLock: 'none',
+        stickers: compatibleStickers,
+        selectedStickerUid: compatibleStickers.some((s) => s.uid === prev.selectedStickerUid)
+          ? prev.selectedStickerUid
+          : null,
         blessing: { ...prev.blessing, text: nextText },
         voucher: nextVoucher,
       };
@@ -495,7 +510,11 @@ export function App(): React.ReactElement {
     : loadedShortCard;
 
   if (activeSharedCard && !dismissedUrlShare) {
-    const sharedAtmo = resolveAtmosphere('preset', activeSharedCard.payload.presetId);
+    const sharedAtmo = resolveAtmosphere(
+      activeSharedCard.customArtworkUrl ? 'upload' : 'preset',
+      activeSharedCard.payload.presetId,
+      activeSharedCard.payload.occasionId
+    );
     return (
       <Suspense fallback={null}>
         <UnboxCardView
@@ -510,12 +529,25 @@ export function App(): React.ReactElement {
           }}
           onReplyToSender={(replyTo, replyFrom) => {
             stopMusicBox();
+            const replyOccasion = activeSharedCard.payload.occasionId ?? 'christmas';
+            const replyPack = getOccasionPack(replyOccasion);
             setState((prev) => ({
               ...prev,
+              occasionId: replyOccasion,
+              presetId: replyPack.defaultPresetId,
+              musicTrack: replyPack.defaultMusicTrack,
+              stickers: [],
+              selectedStickerUid: null,
               blessing: {
                 ...prev.blessing,
                 toName: replyTo,
                 fromName: replyFrom,
+                text: pickOccasionBlessing(replyOccasion, prev.blessing.recipientType, prev.blessing.tone, replyTo),
+                source: 'curated',
+              },
+              voucher: {
+                ...prev.voucher,
+                ...replyPack.voucherPresets[0],
               },
             }));
             setIsBookOpen(true);
@@ -658,6 +690,23 @@ export function App(): React.ReactElement {
     }
   };
 
+  const handleExportDigitalMerch = async (item: GiftBoxMerchItem) => {
+    setExportingDigitalMerch(item);
+    try {
+      const result =
+        item === 'redpacket'
+          ? await exportRedPacketCover(state)
+          : item === 'wallpaper'
+            ? await exportWallpaper(state)
+            : await exportAvatar(state);
+      setExportResult(result);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '生成失败，请重试');
+    } finally {
+      setExportingDigitalMerch(null);
+    }
+  };
+
   const handleExportSharePoster = async () => {
     setExportingPoster(true);
     try {
@@ -690,10 +739,10 @@ export function App(): React.ReactElement {
     const from = s.blessing.fromName.trim();
     const occ = s.occasionId;
     if (occ === 'newyear') {
-      if (to && from) return `${from} 给 ${to} 留了一份 2027 跨年礼盒，点开擦亮窗景查收 ✨`;
-      if (to) return `写给 ${to} 的 2027 跨年礼盒已备好，点开擦亮窗景查收 ✨`;
-      if (from) return `${from} 给你留了一份 2027 跨年礼盒，点开擦亮窗景查收 ✨`;
-      return '给你留了一份 2027 跨年礼盒，点开擦亮窗景查收 ✨';
+      if (to && from) return `${from} 给 ${to} 留了一份 2027 羊年新年礼盒，点开擦亮红金花灯窗查收 ✨`;
+      if (to) return `写给 ${to} 的 2027 羊年新年礼盒已备好，点开擦亮红金花灯窗查收 ✨`;
+      if (from) return `${from} 给你留了一份 2027 羊年新年礼盒，点开擦亮红金花灯窗查收 ✨`;
+      return '给你留了一份 2027 羊年新年礼盒，点开擦亮红金花灯窗查收 ✨';
     }
     if (occ === 'birthday') {
       if (to && from) return `${from} 给 ${to} 准备了一份生日惊喜礼盒，点开擦亮微光查收 🎂`;
@@ -870,7 +919,15 @@ export function App(): React.ReactElement {
             </button>
           ) : (
             <div className="relative flex items-center gap-1.5">
-              <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[#D1433E] to-[#A62925] text-[#FFF8EC] shadow-sm ring-1 ring-white/25">
+              <div
+                className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-[#FFF8EC] shadow-sm ring-1 ring-white/25 ${
+                  state.occasionId === 'newyear'
+                    ? 'bg-gradient-to-br from-[#D92B24] to-[#8C1116]'
+                    : state.occasionId === 'birthday'
+                      ? 'bg-gradient-to-br from-[#E26886] to-[#B63A5B]'
+                      : 'bg-gradient-to-br from-[#D1433E] to-[#A62925]'
+                }`}
+              >
                 <Gift className="h-3.5 w-3.5" />
               </div>
               <span className={`font-serif-cn text-[14px] font-bold tracking-wide ${ui.headingClass}`}>
@@ -920,15 +977,33 @@ export function App(): React.ReactElement {
           <div className="flex shrink-0 items-center gap-1.5">
             <button
               type="button"
-              aria-label="飘一场雪"
-              title="飘一场 5 秒浪漫雪花"
+              aria-label={
+                state.occasionId === 'newyear'
+                  ? '放一场新年烟花'
+                  : state.occasionId === 'birthday'
+                    ? '撒一场生日彩带'
+                    : '飘一场雪'
+              }
+              title={
+                state.occasionId === 'newyear'
+                  ? '点亮 5 秒新年金色星火'
+                  : state.occasionId === 'birthday'
+                    ? '撒一场 5 秒生日彩带'
+                    : '飘一场 5 秒浪漫雪花'
+              }
               onClick={() => {
                 primeMobileInteractiveMedia();
                 triggerSnowStorm();
               }}
               className={`inline-flex h-7 w-7 items-center justify-center rounded-full border backdrop-blur-md transition active:scale-90 ${ui.iconBtnClass}`}
             >
-              <Snowflake className="h-3.5 w-3.5" />
+              {state.occasionId === 'newyear' ? (
+                <Sparkles className="h-3.5 w-3.5" />
+              ) : state.occasionId === 'birthday' ? (
+                <PartyPopper className="h-3.5 w-3.5" />
+              ) : (
+                <Snowflake className="h-3.5 w-3.5" />
+              )}
             </button>
 
             {sealPhase === 'idle' && sentCards.length > 0 && (
@@ -997,7 +1072,9 @@ export function App(): React.ReactElement {
                       ...prev,
                       artworkSource: 'upload',
                       uploadedDataUrl,
-                      envelopeStyle: defaultEnvelopeForAtmosphere('market'),
+                      envelopeStyle: defaultEnvelopeForAtmosphere(
+                        resolveAtmosphere('upload', prev.presetId, prev.occasionId)
+                      ),
                     }));
                     showToast('合照已装框，点下方「装扮」可调滤镜和贴纸');
                   }}
@@ -1040,6 +1117,7 @@ export function App(): React.ReactElement {
                     typeof navigator !== 'undefined' && typeof navigator.share === 'function'
                   }
                   exportingPoster={exportingPoster}
+                  exportingDigitalMerch={exportingDigitalMerch}
                   fallbackShareText={fallbackShareText}
                   hasTrackStatus={sentCards.length > 0}
                   postActionTrigger={postShareUpsellSeq}
@@ -1053,6 +1131,9 @@ export function App(): React.ReactElement {
                   onOpenUnboxPreview={() => setUnboxPreviewOpen(true)}
                   onOpenTrack={() => setSentModalOpen(true)}
                   onOrderMerch={(itemId) => openCustomOrder(itemId)}
+                  onExportDigitalMerch={(item) => {
+                    void handleExportDigitalMerch(item);
+                  }}
                   onExportSharePoster={() => {
                     void handleExportSharePoster();
                   }}
@@ -1096,7 +1177,9 @@ export function App(): React.ReactElement {
                         ...prev,
                         artworkSource: 'upload',
                         uploadedDataUrl,
-                        envelopeStyle: defaultEnvelopeForAtmosphere('market'),
+                        envelopeStyle: defaultEnvelopeForAtmosphere(
+                          resolveAtmosphere('upload', prev.presetId, prev.occasionId)
+                        ),
                       }))
                     }
                     onSelectFilter={(filterId: FilterId) =>
@@ -1203,7 +1286,7 @@ export function App(): React.ReactElement {
                       还没写上 TA 的名字呢
                     </h3>
                     <p className={`mt-1.5 text-xs leading-relaxed ${ui.subTextClass}`}>
-                      署上名字和专属祝福，TA 擦开冬日雾窗就能一眼看到这份心意
+                      署上名字和专属祝福，TA 打开{occasionPack.name}就能一眼看到这份心意
                     </p>
                     <div className="mt-5 flex flex-col gap-2">
                       <button

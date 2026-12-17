@@ -519,7 +519,7 @@ async function handleBlessingApi(req, res) {
   const maxLen = payload.tone === 'short' ? '16到28个字' : '32到60个字';
   const occasionLabel =
     payload.occasionId === 'newyear'
-      ? '2027 跨年新年'
+      ? '2027 丁未羊年新年（可自然融入吉羊、三阳开泰或喜气洋洋的意象，不生硬）'
       : payload.occasionId === 'birthday'
         ? '生日'
         : '圣诞节';
